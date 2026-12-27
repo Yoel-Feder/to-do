@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { listCards, type Card } from "./cards";
+import { listLabels } from "./labels";
 
 export type Board = { id: string; name: string };
 export type List = { id: string; name: string; cards: Card[] };
@@ -33,11 +34,13 @@ export function getBoard(db: Database.Database, userId: string, id: string) {
   const lists = db
     .prepare("select id, name from list where boardId = ? order by position")
     .all(id) as Omit<List, "cards">[];
+  const cards = listCards(db, id);
   return {
     ...board,
+    labels: listLabels(db, id),
     lists: lists.map((list): List => ({
       ...list,
-      cards: listCards(db, list.id),
+      cards: cards.get(list.id) ?? [],
     })),
   };
 }

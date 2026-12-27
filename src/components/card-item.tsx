@@ -2,14 +2,17 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState } from "react";
-import { renameCard } from "@/app/actions/cards";
 import type { Card } from "@/lib/cards";
-import { CardForm } from "./card-form";
+import { CardFace } from "./card-face";
 
-/** A card on the board. Clicking it opens its title for editing; it can be dragged. */
-export function CardItem({ card }: { card: Card }) {
-  const [view, setView] = useState<"start" | "editing" | "closed">("start");
+/** A card on the board. Clicking it opens it; it can be dragged. */
+export function CardItem({
+  card,
+  onOpen,
+}: {
+  card: Card;
+  onOpen: (id: string) => void;
+}) {
   const {
     attributes,
     listeners,
@@ -18,41 +21,23 @@ export function CardItem({ card }: { card: Card }) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: card.id, disabled: { draggable: view === "editing" } });
-  const place = {
-    ref: setNodeRef,
-    style: { transform: CSS.Translate.toString(transform), transition },
-  };
-  const close = () => setView("closed");
+  } = useSortable({ id: card.id });
 
-  if (view === "editing") {
-    return (
-      <li {...place}>
-        <CardForm
-          title={card.title}
-          submitLabel="Save"
-          save={(form) => renameCard(card.id, form)}
-          onSaved={close}
-          onClose={close}
-        />
-      </li>
-    );
-  }
   return (
-    <li {...place} className={isDragging ? "moving" : undefined}>
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={isDragging ? "moving" : undefined}
+    >
       <button
         {...attributes}
         {...listeners}
         ref={setActivatorNodeRef}
         type="button"
-        className="card-title"
-        title="Edit card"
-        // Closing the form puts the keyboard back here, but loading the page doesn't.
-        autoFocus={view === "closed"}
-        onClick={() => setView("editing")}
+        className="card-face"
+        onClick={() => onOpen(card.id)}
       >
-        {card.title}
-        <span aria-hidden="true">✎</span>
+        <CardFace card={card} />
       </button>
     </li>
   );

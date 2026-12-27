@@ -20,7 +20,7 @@ export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
       <Link href="/">← My boards</Link>
       <BoardHeader id={board.id} name={board.name} />
       {board.lists.length > 0 ? (
-        <BoardLists lists={board.lists} />
+        <BoardLists lists={board.lists} labels={board.labels} />
       ) : (
         <p>This board has no lists yet.</p>
       )}
