@@ -60,6 +60,21 @@ export const changes = [
   // Cards moved before places were shared had already lost theirs. Put every
   // card back in the order it was added, which SQLite's rowid still tells.
   `update card set position = rowid;`,
+  // The owner is still board.userId, so they are not in boardMember.
+  `create table boardMember (
+     boardId text not null references board(id) on delete cascade,
+     userId text not null references user(id) on delete cascade,
+     role text not null check (role in ('editor', 'viewer')),
+     primary key (boardId, userId)
+   );
+   create index boardMember_userId on boardMember(userId);
+   create table invitation (
+     boardId text not null references board(id) on delete cascade,
+     userId text not null references user(id) on delete cascade,
+     role text not null check (role in ('editor', 'viewer')),
+     primary key (boardId, userId)
+   );
+   create index invitation_userId on invitation(userId);`,
 ];
 
 export function applySchema(database: Database.Database) {

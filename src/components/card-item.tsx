@@ -5,12 +5,14 @@ import { CSS } from "@dnd-kit/utilities";
 import type { Card } from "@/lib/cards";
 import { CardFace } from "./card-face";
 
-/** A card on the board. Clicking it opens it; it can be dragged. */
+/** A card on the board. Clicking it opens it. It can be dragged, if allowed. */
 export function CardItem({
   card,
+  canEdit,
   onOpen,
 }: {
   card: Card;
+  canEdit: boolean;
   onOpen: (id: string) => void;
 }) {
   const {
@@ -21,7 +23,7 @@ export function CardItem({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: card.id });
+  } = useSortable({ id: card.id, disabled: !canEdit });
 
   return (
     <li
@@ -30,8 +32,7 @@ export function CardItem({
       className={isDragging ? "moving" : undefined}
     >
       <button
-        {...attributes}
-        {...listeners}
+        {...(canEdit && { ...attributes, ...listeners })}
         ref={setActivatorNodeRef}
         type="button"
         className="card-face"

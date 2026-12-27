@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   deleteBoard,
@@ -10,7 +10,19 @@ import {
 import { boardColor } from "@/lib/board-color";
 import { Menu } from "./menu";
 
-export function BoardHeader({ id, name }: { id: string; name: string }) {
+/** The board's name. Only its owner can rename or delete it. */
+export function BoardHeader({
+  id,
+  name,
+  isOwner,
+  children,
+}: {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  /** Buttons that go before the menu. */
+  children: ReactNode;
+}) {
   const [editing, setEditing] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [renameState, rename, renaming] = useActionState(
@@ -58,21 +70,23 @@ export function BoardHeader({ id, name }: { id: string; name: string }) {
             <Link href="/">My boards</Link>
             <h1>{name}</h1>
           </div>
-          <Menu label="Board menu">
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-            >
-              Rename board
-            </button>
-            <button
-              type="button"
-              className="risky"
-              onClick={() => dialog.current?.showModal()}
-            >
-              Delete board
-            </button>
-          </Menu>
+          <div className="board-actions">
+            {children}
+            {isOwner && (
+              <Menu label="Board menu">
+                <button type="button" onClick={() => setEditing(true)}>
+                  Rename board
+                </button>
+                <button
+                  type="button"
+                  className="risky"
+                  onClick={() => dialog.current?.showModal()}
+                >
+                  Delete board
+                </button>
+              </Menu>
+            )}
+          </div>
         </>
       )}
       <dialog ref={dialog} aria-labelledby="delete-title">

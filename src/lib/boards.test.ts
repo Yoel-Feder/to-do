@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import { getMigrations } from "better-auth/db/migration";
-import { beforeEach, expect, test } from "vitest";
+import { beforeAll, beforeEach, expect, test } from "vitest";
 import {
   createBoard,
   deleteBoard,
@@ -42,8 +42,10 @@ import { findTemplate, templates } from "./templates";
 let db: Database.Database;
 let ada: string;
 let bob: string;
+/** A database with only the accounts. Making those is slow, so it's done once. */
+let accounts: Buffer;
 
-beforeEach(async () => {
+beforeAll(async () => {
   db = new Database(":memory:");
   const auth = createAuth(db);
   await (await getMigrations(auth.options)).runMigrations();
@@ -51,9 +53,14 @@ beforeEach(async () => {
     const body = { name, email: `${name}@example.com`, password: "correct-horse" };
     return (await auth.api.signUpEmail({ body })).user.id;
   };
-  // Accounts exist before the board tables do, as on a real upgrade.
   ada = await signUp("ada");
   bob = await signUp("bob");
+  accounts = db.serialize();
+});
+
+beforeEach(() => {
+  // Accounts exist before the board tables do, as on a real upgrade.
+  db = new Database(accounts);
   applySchema(db);
 });
 
@@ -160,7 +167,8 @@ test("deleting a board removes its cards and no others", () => {
 /** Replaces the board tables with empty ones from an earlier version. */
 function goBackTo(version: number) {
   db.exec(
-    `drop table checklistItem; drop table cardLabel; drop table label;
+    `drop table invitation; drop table boardMember;
+     drop table checklistItem; drop table cardLabel; drop table label;
      drop table card; drop table list; drop table board;`,
   );
   for (const change of changes.slice(0, version)) db.exec(change);
@@ -275,7 +283,9 @@ test("upgrading from version 2 keeps cards, which start without details", () => 
   goBackTo(2);
   const id = createBoard(db, ada, "Work", ["To do"]);
   const list = db.prepare("select id from list").get() as { id: string };
-  addCard(db, ada, list.id, "Old");
+  db.prepare(
+    "insert into card (id, listId, title, position) values ('old', ?, 'Old', 0)",
+  ).run(list.id);
 
   applySchema(db);
 

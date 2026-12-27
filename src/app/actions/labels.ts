@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { maxLabelName } from "@/lib/card-options";
 import { db } from "@/lib/db";
 import * as labels from "@/lib/labels";
 import type { FormState } from "./boards";
+import { saveChange } from "./save-change";
 
 // Anyone can call these directly, so each one checks the user and its input.
 
@@ -23,10 +23,10 @@ export async function createLabel(
   if (!name) return { error: nameError };
   const color = labels.parseLabelColor(form.get("color"));
   if (!color) return { error: colorError };
-  const boardId = labels.createLabel(db, user.id, String(cardId), name, color);
-  if (!boardId) return { error: "This card no longer exists." };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
+  return saveChange(
+    () => labels.createLabel(db, user.id, String(cardId), name, color),
+    "This card no longer exists.",
+  );
 }
 
 export async function updateLabel(
@@ -38,18 +38,18 @@ export async function updateLabel(
   if (!name) return { error: nameError };
   const color = labels.parseLabelColor(form.get("color"));
   if (!color) return { error: colorError };
-  const boardId = labels.updateLabel(db, user.id, String(id), name, color);
-  if (!boardId) return { error: goneError };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
+  return saveChange(
+    () => labels.updateLabel(db, user.id, String(id), name, color),
+    goneError,
+  );
 }
 
 export async function deleteLabel(id: string): Promise<FormState> {
   const user = await requireUser();
-  const boardId = labels.deleteLabel(db, user.id, String(id));
-  if (!boardId) return { error: goneError };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
+  return saveChange(
+    () => labels.deleteLabel(db, user.id, String(id)),
+    goneError,
+  );
 }
 
 export async function setCardLabel(
@@ -58,14 +58,15 @@ export async function setCardLabel(
   on: boolean,
 ): Promise<FormState> {
   const user = await requireUser();
-  const boardId = labels.setCardLabel(
-    db,
-    user.id,
-    String(cardId),
-    String(labelId),
-    on === true,
+  return saveChange(
+    () =>
+      labels.setCardLabel(
+        db,
+        user.id,
+        String(cardId),
+        String(labelId),
+        on === true,
+      ),
+    "This card or label no longer exists.",
   );
-  if (!boardId) return { error: "This card or label no longer exists." };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
 }

@@ -60,6 +60,6 @@ const dayFormat = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-function formatDay(day: string) {
+export function formatDay(day: string) {
   return dayFormat.format(new Date(`${day}T00:00:00Z`));
 }

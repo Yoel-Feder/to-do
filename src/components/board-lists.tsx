@@ -31,17 +31,23 @@ import { AddList } from "./add-list";
 import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-face";
 import { CardItem } from "./card-item";
+import { CardView } from "./card-view";
 import { ListHeader } from "./list-header";
 
-/** The board's lists. Cards can be dragged within a list or to another one. */
+/**
+ * The board's lists. Cards can be dragged within a list or to another one.
+ * Without `canEdit`, everything is only there to look at.
+ */
 export function BoardLists({
   boardId,
   lists,
   labels,
+  canEdit,
 }: {
   boardId: string;
   lists: List[];
   labels: Label[];
+  canEdit: boolean;
 }) {
   const row = useRef<HTMLUListElement>(null);
   // What to show while a drop is being saved. Goes back to `lists` afterwards.
@@ -179,7 +185,9 @@ export function BoardLists({
         )}
         <ul
           ref={row}
-          className={cardId ? "lists dragging" : "lists"}
+          className={
+            !canEdit ? "lists view-only" : cardId ? "lists dragging" : "lists"
+          }
           aria-label="Lists"
           tabIndex={0}
         >
@@ -187,13 +195,16 @@ export function BoardLists({
             <ListColumn
               key={list.id}
               list={list}
+              canEdit={canEdit}
               onOpen={setOpenId}
               onDeleted={() => row.current?.focus()}
             />
           ))}
-          <li className="add-list">
-            <AddList boardId={boardId} listCount={lists.length} />
-          </li>
+          {canEdit && (
+            <li className="add-list">
+              <AddList boardId={boardId} listCount={lists.length} />
+            </li>
+          )}
         </ul>
         <DragOverlay>
           {card && (
@@ -203,7 +214,15 @@ export function BoardLists({
           )}
         </DragOverlay>
       </DndContext>
-      {openCard && (
+      {openCard && !canEdit && (
+        <CardView
+          key={openCard.id}
+          card={openCard}
+          listName={findList(openId)?.name ?? ""}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+      {openCard && canEdit && (
         <CardDialog
           key={openCard.id}
           card={openCard}
@@ -219,10 +238,12 @@ export function BoardLists({
 
 function ListColumn({
   list,
+  canEdit,
   onOpen,
   onDeleted,
 }: {
   list: List;
+  canEdit: boolean;
   onOpen: (cardId: string) => void;
   onDeleted: () => void;
 }) {
@@ -230,7 +251,7 @@ function ListColumn({
 
   return (
     <li ref={setNodeRef}>
-      <ListHeader list={list} onDeleted={onDeleted} />
+      <ListHeader list={list} canEdit={canEdit} onDeleted={onDeleted} />
       <SortableContext
         id={list.id}
         items={list.cards.map((card) => card.id)}
@@ -239,12 +260,17 @@ function ListColumn({
         {list.cards.length > 0 && (
           <ul className="cards" aria-label={`Cards in ${list.name}`}>
             {list.cards.map((card) => (
-              <CardItem key={card.id} card={card} onOpen={onOpen} />
+              <CardItem
+                key={card.id}
+                card={card}
+                canEdit={canEdit}
+                onOpen={onOpen}
+              />
             ))}
           </ul>
         )}
       </SortableContext>
-      <AddCard listId={list.id} listName={list.name} />
+      {canEdit && <AddCard listId={list.id} listName={list.name} />}
     </li>
   );
 }

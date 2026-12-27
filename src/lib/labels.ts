@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
+import { boardOfCard, changeBoard } from "./access";
 import { labelColors, maxLabelName, type LabelColor } from "./card-options";
-import { findCardBoard } from "./cards";
 
 export type Label = { id: string; name: string; color: LabelColor };
 
@@ -16,7 +16,7 @@ export function parseLabelColor(value: unknown) {
   return labelColors.find((color) => color === value) ?? null;
 }
 
-/** Doesn't check who owns the board: the caller must. */
+/** Doesn't check who is asking: the caller must. */
 export function listLabels(db: Database.Database, boardId: string) {
   return db
     .prepare("select id, name, color from label where boardId = ? order by rowid")
@@ -24,7 +24,7 @@ export function listLabels(db: Database.Database, boardId: string) {
 }
 
 // The functions below return the id of the board they changed, or null if the
-// user has no such card or label.
+// user has no such card or label. They throw `Refused` if they can only view it.
 
 /** Adds a label to the card's board, and puts it on the card. */
 export function createLabel(
@@ -34,11 +34,12 @@ export function createLabel(
   name: string,
   color: LabelColor,
 ) {
-  return db
-    .transaction(() => {
-      const boardId = findCardBoard(db, userId, cardId);
-      if (!boardId) return null;
-
+  return changeBoard(
+    db,
+    userId,
+    "editor",
+    () => boardOfCard(db, cardId),
+    (boardId) => {
       const id = randomUUID();
       db.prepare(
         "insert into label (id, boardId, name, color) values (?, ?, ?, ?)",
@@ -47,9 +48,8 @@ export function createLabel(
         cardId,
         id,
       );
-      return boardId;
-    })
-    .immediate();
+    },
+  );
 }
 
 export function updateLabel(
@@ -59,26 +59,20 @@ export function updateLabel(
   name: string,
   color: LabelColor,
 ) {
-  const label = db
-    .prepare(
-      `update label set name = ?, color = ?
-       where id = ? and boardId in (select id from board where userId = ?)
-       returning boardId`,
-    )
-    .get(name, color, id, userId) as { boardId: string } | undefined;
-  return label?.boardId ?? null;
+  return changeBoard(db, userId, "editor", () => boardOfLabel(db, id), () => {
+    db.prepare("update label set name = ?, color = ? where id = ?").run(
+      name,
+      color,
+      id,
+    );
+  });
 }
 
 /** Also takes the label off every card. */
 export function deleteLabel(db: Database.Database, userId: string, id: string) {
-  const label = db
-    .prepare(
-      `delete from label
-       where id = ? and boardId in (select id from board where userId = ?)
-       returning boardId`,
-    )
-    .get(id, userId) as { boardId: string } | undefined;
-  return label?.boardId ?? null;
+  return changeBoard(db, userId, "editor", () => boardOfLabel(db, id), () => {
+    db.prepare("delete from label where id = ?").run(id);
+  });
 }
 
 /** Puts the label on the card, or takes it off. Both must be on the same board. */
@@ -89,20 +83,25 @@ export function setCardLabel(
   labelId: string,
   on: boolean,
 ) {
-  return db
-    .transaction(() => {
-      const boardId = findCardBoard(db, userId, cardId);
-      const label = db
-        .prepare("select 1 from label where id = ? and boardId = ?")
-        .get(labelId, boardId);
-      if (!label) return null;
-
+  return changeBoard(
+    db,
+    userId,
+    "editor",
+    () => boardOfCard(db, cardId),
+    (boardId) => {
+      if (boardOfLabel(db, labelId) !== boardId) return false;
       db.prepare(
         on
           ? "insert or ignore into cardLabel (cardId, labelId) values (?, ?)"
           : "delete from cardLabel where cardId = ? and labelId = ?",
       ).run(cardId, labelId);
-      return boardId;
-    })
-    .immediate();
+    },
+  );
+}
+
+function boardOfLabel(db: Database.Database, id: string) {
+  const label = db
+    .prepare("select boardId from label where id = ?")
+    .get(id) as { boardId: string } | undefined;
+  return label?.boardId ?? null;
 }

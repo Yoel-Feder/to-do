@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
+import { boardOfCard, boardOfList, changeBoard } from "./access";
 import { maxCardTitle, maxDescription } from "./card-options";
 import type { ChecklistItem } from "./checklist";
 import { listLabels, type Label } from "./labels";
@@ -45,8 +46,8 @@ export function parseDueDate(value: unknown) {
 }
 
 /**
- * The board's cards in order, by the id of their list. Doesn't check who owns
- * the board: the caller must.
+ * The board's cards in order, by the id of their list. Doesn't check who is
+ * asking: the caller must.
  */
 export function listCards(db: Database.Database, boardId: string) {
   const rows = db
@@ -96,93 +97,48 @@ export function listCards(db: Database.Database, boardId: string) {
   return byList;
 }
 
-/** The id of the card's board, or null if the user has no such card. */
-export function findCardBoard(
-  db: Database.Database,
-  userId: string,
-  cardId: string,
-) {
-  const board = db
-    .prepare(
-      `select board.id from card join list on list.id = card.listId
-       join board on board.id = list.boardId
-       where card.id = ? and board.userId = ?`,
-    )
-    .get(cardId, userId) as { id: string } | undefined;
-  return board?.id ?? null;
-}
+// The functions below return the id of the board they changed, or null if the
+// user has no such card or list. They throw `Refused` if they can only view it.
 
-/**
- * Adds the card at the bottom of the list. Returns the id of the board it is
- * on, or null if the user has no such list.
- */
+/** Adds the card at the bottom of the list. */
 export function addCard(
   db: Database.Database,
   userId: string,
   listId: string,
   title: string,
 ) {
-  // "immediate" so two cards added at once can't get the same position.
-  return db
-    .transaction(() => {
-      const list = db
-        .prepare(
-          `select boardId from list join board on board.id = list.boardId
-           where list.id = ? and board.userId = ?`,
-        )
-        .get(listId, userId) as { boardId: string } | undefined;
-      if (!list) return null;
-
-      db.prepare(
-        `insert into card (id, listId, title, position)
-         select ?, ?, ?, coalesce(max(position) + 1, 0)
-         from card where listId = ?`,
-      ).run(randomUUID(), listId, title, listId);
-      return list.boardId;
-    })
-    .immediate();
+  return changeBoard(db, userId, "editor", () => boardOfList(db, listId), () => {
+    db.prepare(
+      `insert into card (id, listId, title, position)
+       select ?, ?, ?, coalesce(max(position) + 1, 0)
+       from card where listId = ?`,
+    ).run(randomUUID(), listId, title, listId);
+  });
 }
 
-/** Returns the id of the card's board, or null if the user has no such card. */
 export function updateCard(
   db: Database.Database,
   userId: string,
   id: string,
   { title, description, dueDate }: CardDetails,
 ) {
-  const card = db
-    .prepare(
-      `update card set title = ?, description = ?, dueDate = ?
-       where id = ? and listId in (
-         select list.id from list join board on board.id = list.boardId
-         where board.userId = ?
-       )
-       returning (select boardId from list where list.id = card.listId) as boardId`,
-    )
-    .get(title, description, dueDate, id, userId) as
-    | { boardId: string }
-    | undefined;
-  return card?.boardId ?? null;
+  return changeBoard(db, userId, "editor", () => boardOfCard(db, id), () => {
+    db.prepare(
+      "update card set title = ?, description = ?, dueDate = ? where id = ?",
+    ).run(title, description, dueDate, id);
+  });
 }
 
-/**
- * Also deletes the card's checklist. Returns the id of the board it was on, or
- * null if the user has no such card.
- */
+/** Also deletes the card's checklist. */
 export function deleteCard(db: Database.Database, userId: string, id: string) {
-  return db
-    .transaction(() => {
-      const boardId = findCardBoard(db, userId, id);
-      if (boardId) db.prepare("delete from card where id = ?").run(id);
-      return boardId;
-    })
-    .immediate();
+  return changeBoard(db, userId, "editor", () => boardOfCard(db, id), () => {
+    db.prepare("delete from card where id = ?").run(id);
+  });
 }
 
 /**
  * Moves the card to a list on the same board: above the card `beforeId`, or to
- * the bottom if that is null or no longer there. Returns the board's id, or
- * null if the user has no such card and list.
+ * the bottom if that is null or no longer there.
  */
 export function moveCard(
   db: Database.Database,
@@ -191,33 +147,21 @@ export function moveCard(
   listId: string,
   beforeId: string | null,
 ) {
-  return db
-    .transaction(() => {
-      const board = db
-        .prepare(
-          `select board.id from card
-           join list source on source.id = card.listId
-           join board on board.id = source.boardId
-           join list target on target.boardId = board.id
-           where card.id = ? and target.id = ? and board.userId = ?`,
-        )
-        .get(id, listId, userId) as { id: string } | undefined;
-      if (!board) return null;
+  return changeBoard(db, userId, "editor", () => boardOfCard(db, id), (boardId) => {
+    if (boardOfList(db, listId) !== boardId) return false;
 
-      const others = db
-        .prepare(
-          "select id from card where listId = ? and id <> ? order by position",
-        )
-        .all(listId, id) as { id: string }[];
-      const ids = others.map((card) => card.id);
-      const index = beforeId === null ? -1 : ids.indexOf(beforeId);
-      ids.splice(index < 0 ? ids.length : index, 0, id);
+    const others = db
+      .prepare(
+        "select id from card where listId = ? and id <> ? order by position",
+      )
+      .all(listId, id) as { id: string }[];
+    const ids = others.map((card) => card.id);
+    const index = beforeId === null ? -1 : ids.indexOf(beforeId);
+    ids.splice(index < 0 ? ids.length : index, 0, id);
 
-      const place = db.prepare(
-        "update card set listId = ?, position = ? where id = ?",
-      );
-      ids.forEach((cardId, position) => place.run(listId, position, cardId));
-      return board.id;
-    })
-    .immediate();
+    const place = db.prepare(
+      "update card set listId = ?, position = ? where id = ?",
+    );
+    ids.forEach((cardId, position) => place.run(listId, position, cardId));
+  });
 }
