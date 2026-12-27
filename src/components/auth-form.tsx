@@ -43,7 +43,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="card">
+    <main className="card auth">
       <h1>{isSignup ? "Create your account" : "Log in"}</h1>
       {/* method="post" keeps the password out of the URL if JS has not loaded */}
       <form method="post" onSubmit={handleSubmit}>
