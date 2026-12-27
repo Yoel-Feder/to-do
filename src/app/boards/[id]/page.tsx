@@ -24,7 +24,7 @@ export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
 
   return (
     <div className="board-page">
-      <TopBar userName={user.name} />
+      <TopBar user={user} />
       <main className="board">
         <BoardHeader id={board.id} name={board.name} isOwner={isOwner}>
           <Members

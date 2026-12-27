@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { boardOfCard, changeBoard, findRole, Refused } from "./access";
 import { maxComment } from "./card-options";
+import { notify } from "./notifications";
 
 /** `createdAt` is in milliseconds. The author may have left the board since. */
 export type Comment = {
@@ -49,17 +50,25 @@ export function listComments(db: Database.Database, boardId: string) {
 // user has no such card or comment. They throw `Refused` if the user can only
 // view it, or if the comment isn't theirs to change.
 
+/** Also tells everyone who is assigned to the card. */
 export function addComment(
   db: Database.Database,
   userId: string,
   cardId: string,
   text: string,
 ) {
-  return changeBoard(db, userId, "editor", () => boardOfCard(db, cardId), () => {
+  return changeBoard(db, userId, "editor", () => boardOfCard(db, cardId), (boardId) => {
+    const commentId = randomUUID();
     db.prepare(
       `insert into comment (id, cardId, userId, text, createdAt)
        values (?, ?, ?, ?, ?)`,
-    ).run(randomUUID(), cardId, userId, text, Date.now());
+    ).run(commentId, cardId, userId, text, Date.now());
+    const assigned = db
+      .prepare("select userId as id from cardMember where cardId = ?")
+      .all(cardId) as { id: string }[];
+    for (const { id } of assigned) {
+      notify(db, id, userId, boardId, "commented", { cardId, commentId });
+    }
   });
 }
 

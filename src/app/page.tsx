@@ -16,7 +16,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <TopBar userName={user.name} />
+      <TopBar user={user} />
       <main className="page">
         <h1>My boards</h1>
         <Invitations invitations={listInvitations(db, user.id)} />

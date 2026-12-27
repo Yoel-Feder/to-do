@@ -94,6 +94,24 @@ export const changes = [
    );
    create index comment_cardId on comment(cardId);
    create index comment_userId on comment(userId);`,
+  // The board's name is kept as it was, for people who can't see it any more.
+  `create table notification (
+     id text primary key,
+     userId text not null references user(id) on delete cascade,
+     actorId text not null references user(id) on delete cascade,
+     boardId text not null references board(id) on delete cascade,
+     boardName text not null,
+     cardId text references card(id) on delete cascade,
+     commentId text references comment(id) on delete cascade,
+     kind text not null,
+     role text,
+     createdAt integer not null,
+     readAt integer
+   );
+   create index notification_userId on notification(userId);
+   create index notification_boardId on notification(boardId);
+   create index notification_cardId on notification(cardId);
+   create index notification_commentId on notification(commentId);`,
 ];
 
 export function applySchema(database: Database.Database) {

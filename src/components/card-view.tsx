@@ -13,16 +13,18 @@ export function CardView({
   card,
   userId,
   listName,
+  startTab,
   onClose,
 }: {
   card: Card;
   userId: string;
   listName: string;
+  startTab: CardTab;
   onClose: () => void;
 }) {
   const { title, description, dueDate, labels, checklist, assignees } = card;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<CardTab>("details");
+  const [tab, setTab] = useState(startTab);
   const done = checklist.filter((item) => item.done).length;
 
   useEffect(() => {

@@ -27,6 +27,7 @@ export function CardDialog({
   boardLabels,
   members,
   lost,
+  startTab,
   onClose,
   onDeleted,
 }: {
@@ -38,6 +39,7 @@ export function CardDialog({
   members: Member[];
   /** Why nothing can be saved any more, if someone else saw to that. */
   lost?: string;
+  startTab: CardTab;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -47,7 +49,7 @@ export function CardDialog({
   const title = useFollowed<HTMLTextAreaElement>(card.title);
   const description = useFollowed<HTMLTextAreaElement>(card.description);
   const dueDate = useFollowed<HTMLInputElement>(card.dueDate ?? "");
-  const [tab, setTab] = useState<CardTab>("details");
+  const [tab, setTab] = useState(startTab);
   /** The question to ask before closing, if any. */
   const [asking, setAsking] = useState<string>();
 

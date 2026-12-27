@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { boardOfCard, changeBoard, findRole, Refused } from "./access";
+import { forgetAssigned, notify } from "./notifications";
 
 /** Someone on the board who is assigned to a card. */
 export type Assignee = { id: string; name: string };
@@ -45,11 +46,15 @@ export function setAssigned(
       if (on && !findRole(db, memberId, boardId)) {
         throw new Refused("This person is no longer on the board.");
       }
-      db.prepare(
+      const { changes } = db.prepare(
         on
           ? "insert or ignore into cardMember (cardId, userId) values (?, ?)"
           : "delete from cardMember where cardId = ? and userId = ?",
       ).run(cardId, memberId);
+      if (!on) forgetAssigned(db, memberId, cardId);
+      else if (changes > 0) {
+        notify(db, memberId, userId, boardId, "assigned", { cardId });
+      }
     },
   );
 }

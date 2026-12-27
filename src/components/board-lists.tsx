@@ -22,10 +22,11 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   startTransition,
   useEffect,
+  useEffectEvent,
   useOptimistic,
   useRef,
   useState,
@@ -42,6 +43,7 @@ import { AddList } from "./add-list";
 import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-face";
 import { CardItem } from "./card-item";
+import type { CardTab } from "./card-tabs";
 import { CardView } from "./card-view";
 import { ListHeader } from "./list-header";
 import { findUnsaved } from "./unsaved";
@@ -202,11 +204,27 @@ export function BoardLists({
     const listName = findList(openNow.id)?.name ?? open.listName;
     setOpen({ ...open, card: openNow, listName });
   }
-  function handleOpen(id: string) {
+  function handleOpen(id: string, tab: CardTab = "details") {
     const card = findCard(id);
     if (!card) return;
-    setOpen({ card, listName: findList(id)?.name ?? "", canEdit });
+    setOpen({ card, listName: findList(id)?.name ?? "", canEdit, tab });
   }
+
+  // A notification links to its card. Opens it once the page is there, and
+  // takes it out of the address, so the same link works again.
+  const search = useSearchParams();
+  const linkedId = search.get("card");
+  const linkedTab = search.get("tab") === "comments" ? "comments" : "details";
+  const openLinked = useEffectEvent((id: string, tab: CardTab) => {
+    handleOpen(id, tab);
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  useEffect(() => {
+    if (!linkedId) return;
+    const timer = setTimeout(() => openLinked(linkedId, linkedTab));
+    return () => clearTimeout(timer);
+  }, [linkedId, linkedTab]);
+
   function handleClose() {
     setOpen(null);
     if (isCutOff) setLeaving(true);
@@ -303,6 +321,7 @@ export function BoardLists({
           card={openNow}
           userId={userId}
           listName={open.listName}
+          startTab={open.tab}
           onClose={handleClose}
         />
       )}
@@ -314,6 +333,7 @@ export function BoardLists({
           // Losing the right to edit must not close what is being typed in.
           role={role === "viewer" ? "editor" : role}
           listName={open.listName}
+          startTab={open.tab}
           boardLabels={labels}
           members={members}
           lost={lost}
@@ -326,7 +346,12 @@ export function BoardLists({
 }
 
 /** `canEdit` is whether it was opened to edit, which can be taken away since. */
-type OpenCard = { card: Card; listName: string; canEdit: boolean };
+type OpenCard = {
+  card: Card;
+  listName: string;
+  canEdit: boolean;
+  tab: CardTab;
+};
 
 function ListColumn({
   list,

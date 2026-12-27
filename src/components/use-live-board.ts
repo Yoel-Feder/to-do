@@ -18,7 +18,7 @@ export function useLiveBoard(boardId: string, version: string) {
 
   useEffect(
     () =>
-      stayConnected(boardId, setLatest, () => {
+      stayConnected(`board=${encodeURIComponent(boardId)}`, setLatest, () => {
         setCutOff(true);
       }),
     [boardId],
@@ -47,9 +47,12 @@ export function useLiveBoard(boardId: string, version: string) {
   return isCutOff;
 }
 
-/** Connects, and connects again whenever that is lost. Returns how to stop. */
-function stayConnected(
-  boardId: string,
+/**
+ * Connects, and connects again whenever that is lost. `query` says what to
+ * listen to. Returns how to stop.
+ */
+export function stayConnected(
+  query: string,
   onVersion: (version: string | null) => void,
   onCutOff: () => void,
 ) {
@@ -62,7 +65,7 @@ function stayConnected(
     clearTimeout(retry);
     const url = new URL("/api/live", window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("board", boardId);
+    url.search = query;
     const socket = new WebSocket(url);
     current = socket;
     listenForSilence();
