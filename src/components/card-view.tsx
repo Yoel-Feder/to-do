@@ -9,10 +9,12 @@ import { Icon } from "./icon";
 /** The window about a card for people who can only view the board. */
 export function CardView({
   card,
+  userId,
   listName,
   onClose,
 }: {
   card: Card;
+  userId: string;
   listName: string;
   onClose: () => void;
 }) {
@@ -51,8 +53,11 @@ export function CardView({
           <ul className="assigned">
             {assignees.map(({ id, name }) => (
               <li key={id} className="assignee">
-                <Avatar name={name} />
-                <span>{name}</span>
+                <Avatar name={name} isYou={id === userId} />
+                <span>
+                  {name}
+                  {id === userId && <span className="muted"> (you)</span>}
+                </span>
               </li>
             ))}
           </ul>

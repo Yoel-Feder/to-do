@@ -9,9 +9,11 @@ import { SaveCheckbox } from "./save-checkbox";
 /** Assigns the board's members to the card. */
 export function CardMembers({
   card,
+  userId,
   members,
 }: {
   card: Card;
+  userId: string;
   members: Member[];
 }) {
   return (
@@ -25,8 +27,11 @@ export function CardMembers({
               save={(on) => setAssigned(card.id, id, on)}
             >
               <span className="assignee">
-                <Avatar name={name} />
-                <span>{name}</span>
+                <Avatar name={name} isYou={id === userId} />
+                <span>
+                  {name}
+                  {id === userId && <span className="muted"> (you)</span>}
+                </span>
               </span>
             </SaveCheckbox>
           </li>

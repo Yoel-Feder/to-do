@@ -16,6 +16,7 @@ import { SaveForm } from "./save-form";
 /** The window with everything about a card. It is open for as long as it is shown. */
 export function CardDialog({
   card,
+  userId,
   listName,
   boardLabels,
   members,
@@ -23,6 +24,7 @@ export function CardDialog({
   onDeleted,
 }: {
   card: Card;
+  userId: string;
   listName: string;
   boardLabels: Label[];
   members: Member[];
@@ -154,7 +156,7 @@ export function CardDialog({
               max="9999-12-31"
             />
           </label>
-          <CardMembers card={card} members={members} />
+          <CardMembers card={card} userId={userId} members={members} />
           <CardLabels card={card} boardLabels={boardLabels} />
           <DeleteCard
             id={card.id}

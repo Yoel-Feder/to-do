@@ -424,6 +424,11 @@ a {
   font-weight: 700;
 }
 
+.avatar.you {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .page {
   width: 100%;
   max-width: 64rem;

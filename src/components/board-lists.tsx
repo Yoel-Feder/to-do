@@ -41,12 +41,14 @@ import { ListHeader } from "./list-header";
  */
 export function BoardLists({
   boardId,
+  userId,
   lists,
   labels,
   members,
   canEdit,
 }: {
   boardId: string;
+  userId: string;
   lists: List[];
   labels: Label[];
   members: Member[];
@@ -198,6 +200,7 @@ export function BoardLists({
             <ListColumn
               key={list.id}
               list={list}
+              userId={userId}
               canEdit={canEdit}
               onOpen={setOpenId}
               onDeleted={() => row.current?.focus()}
@@ -212,7 +215,7 @@ export function BoardLists({
         <DragOverlay>
           {card && (
             <div className="card-face dragging">
-              <CardFace card={card} />
+              <CardFace card={card} userId={userId} />
             </div>
           )}
         </DragOverlay>
@@ -221,6 +224,7 @@ export function BoardLists({
         <CardView
           key={openCard.id}
           card={openCard}
+          userId={userId}
           listName={findList(openId)?.name ?? ""}
           onClose={() => setOpenId(null)}
         />
@@ -229,6 +233,7 @@ export function BoardLists({
         <CardDialog
           key={openCard.id}
           card={openCard}
+          userId={userId}
           listName={findList(openId)?.name ?? ""}
           boardLabels={labels}
           members={members}
@@ -242,11 +247,13 @@ export function BoardLists({
 
 function ListColumn({
   list,
+  userId,
   canEdit,
   onOpen,
   onDeleted,
 }: {
   list: List;
+  userId: string;
   canEdit: boolean;
   onOpen: (cardId: string) => void;
   onDeleted: () => void;
@@ -267,6 +274,7 @@ function ListColumn({
               <CardItem
                 key={card.id}
                 card={card}
+                userId={userId}
                 canEdit={canEdit}
                 onOpen={onOpen}
               />

@@ -10,7 +10,7 @@ import { useToday } from "./use-today";
 const maxAvatars = 3;
 
 /** What a card shows on the board: its title, and a summary of its details. */
-export function CardFace({ card }: { card: Card }) {
+export function CardFace({ card, userId }: { card: Card; userId: string }) {
   const { title, description, dueDate, labels, checklist, assignees } = card;
   const today = useToday();
   const isOverdue = !!dueDate && !!today && dueDate < today;
@@ -56,22 +56,31 @@ export function CardFace({ card }: { card: Card }) {
               <span className="hidden"> done</span>
             </span>
           )}
-          {assignees.length > 0 && <Assignees people={assignees} />}
+          {assignees.length > 0 && (
+            <Assignees people={assignees} userId={userId} />
+          )}
         </span>
       )}
     </>
   );
 }
 
-function Assignees({ people }: { people: Assignee[] }) {
-  const names = (some: Assignee[]) => some.map(({ name }) => name).join(", ");
-  const rest = people.slice(maxAvatars);
+/** The user comes first and stands out, so they can find their own cards. */
+function Assignees({ people, userId }: { people: Assignee[]; userId: string }) {
+  const isYou = ({ id }: Assignee) => id === userId;
+  const ordered = [
+    ...people.filter(isYou),
+    ...people.filter((person) => !isYou(person)),
+  ];
+  const names = (some: Assignee[]) =>
+    some.map((person) => (isYou(person) ? "you" : person.name)).join(", ");
+  const rest = ordered.slice(maxAvatars);
 
   return (
     <span className="assignees">
-      <span className="hidden">Assigned to {names(people)}</span>
-      {people.slice(0, maxAvatars).map(({ id, name }) => (
-        <Avatar key={id} name={name} />
+      <span className="hidden">Assigned to {names(ordered)}</span>
+      {ordered.slice(0, maxAvatars).map((person) => (
+        <Avatar key={person.id} name={person.name} isYou={isYou(person)} />
       ))}
       {rest.length > 0 && (
         <span title={names(rest)} aria-hidden="true">
