@@ -249,30 +249,33 @@ test("reordering one list leaves the others as they are", () => {
   expect(cardTitles(ada, id)).toEqual([["C", "A"], ["B", "X", "Y"]]);
 });
 
-test("upgrading from version 3 keeps each list's order, and cards can then move", () => {
-  goBackTo(3);
+test.each([3, 4])("upgrading from version %i puts cards in the order they were added", (version) => {
+  goBackTo(version);
   const id = createBoard(db, ada, "Work", ["To do", "Doing"]);
   const lists = db.prepare("select id from list order by position").all() as {
     id: string;
   }[];
-  // Places started from 0 in every list, whatever order cards were made in.
+  // B was moved to the other list and back, so it lost its place.
   const add = db.prepare(
     "insert into card (id, listId, title, position) values (?, ?, ?, ?)",
   );
-  add.run("b", lists[0].id, "B", 1);
-  add.run("y", lists[1].id, "Y", 1);
   add.run("a", lists[0].id, "A", 0);
+  add.run("b", lists[0].id, "B", 2);
+  add.run("c", lists[0].id, "C", 1);
   add.run("x", lists[1].id, "X", 0);
 
   applySchema(db);
 
-  expect(cardTitles(ada, id)).toEqual([["A", "B"], ["X", "Y"]]);
+  expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], ["X"]]);
   const places = db.prepare("select distinct position from card").all();
   expect(places).toHaveLength(4);
-  reorderCard(db, ada, "b", "a");
-  moveCard(db, ada, "a", lists[1].id);
-  moveCard(db, ada, "b", lists[1].id);
-  expect(cardTitles(ada, id)?.[1].filter((t) => "AB".includes(t))).toEqual(["B", "A"]);
+  for (const card of ["c", "a", "b"]) moveCard(db, ada, card, lists[1].id);
+  expect(cardTitles(ada, id)).toEqual([[], ["A", "B", "C", "X"]]);
+
+  // It only happens once, so an order made by hand afterwards stays.
+  reorderCard(db, ada, "x", "a");
+  applySchema(db);
+  expect(cardTitles(ada, id)).toEqual([[], ["X", "A", "B", "C"]]);
 });
 
 test("cards can't be moved by others, or onto another board", () => {
