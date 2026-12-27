@@ -25,16 +25,26 @@ import {
 import { startTransition, useOptimistic, useState } from "react";
 import { moveCard } from "@/app/actions/cards";
 import type { List } from "@/lib/boards";
+import type { Label } from "@/lib/labels";
 import { AddCard } from "./add-card";
+import { CardDialog } from "./card-dialog";
+import { CardFace } from "./card-face";
 import { CardItem } from "./card-item";
 
 /** The board's lists. Cards can be dragged within a list or to another one. */
-export function BoardLists({ lists }: { lists: List[] }) {
+export function BoardLists({
+  lists,
+  labels,
+}: {
+  lists: List[];
+  labels: Label[];
+}) {
   // What to show while a drop is being saved. Goes back to `lists` afterwards.
   const [saved, showSaving] = useOptimistic(lists);
   // The lists as they would be if the card were dropped now.
   const [dragged, setDragged] = useState<List[] | null>(null);
   const [cardId, setCardId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const shown = dragged ?? saved;
 
@@ -45,7 +55,7 @@ export function BoardLists({ lists }: { lists: List[] }) {
     useSensor(TouchSensor, {
       activationConstraint: { delay: 200, tolerance: 8 },
     }),
-    // Enter opens the card for editing, so only Space picks it up.
+    // Enter opens the card, so only Space picks it up.
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
       keyboardCodes: {
@@ -136,43 +146,64 @@ export function BoardLists({ lists }: { lists: List[] }) {
   };
 
   const card = findCard(cardId);
+  const openCard = findCard(openId);
 
   return (
-    <DndContext
-      id="board"
-      sensors={sensors}
-      collisionDetection={findTarget}
-      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-      accessibility={{
-        announcements,
-        screenReaderInstructions: {
-          draggable:
-            "Press Enter to edit. Press Space to pick up the card, the arrow keys to move it, Space to drop it, or Escape to put it back.",
-        },
-      }}
-      onDragStart={({ active }) => setCardId(String(active.id))}
-      onDragOver={handleDragOver}
-      onDragEnd={handleDragEnd}
-      onDragCancel={stop}
-    >
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+    <>
+      <DndContext
+        id="board"
+        sensors={sensors}
+        collisionDetection={findTarget}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: {
+            draggable:
+              "Press Enter to open. Press Space to pick up the card, the arrow keys to move it, Space to drop it, or Escape to put it back.",
+          },
+        }}
+        onDragStart={({ active }) => setCardId(String(active.id))}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDragCancel={stop}
+      >
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <ul className="lists" aria-label="Lists" tabIndex={0}>
+          {shown.map((list) => (
+            <ListColumn key={list.id} list={list} onOpen={setOpenId} />
+          ))}
+        </ul>
+        <DragOverlay>
+          {card && (
+            <div className="card-face dragging">
+              <CardFace card={card} />
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+      {openCard && (
+        <CardDialog
+          key={openCard.id}
+          card={openCard}
+          boardLabels={labels}
+          onClose={() => setOpenId(null)}
+        />
       )}
-      <ul className="lists" aria-label="Lists" tabIndex={0}>
-        {shown.map((list) => (
-          <ListColumn key={list.id} list={list} />
-        ))}
-      </ul>
-      <DragOverlay>
-        {card && <div className="card-title dragging">{card.title}</div>}
-      </DragOverlay>
-    </DndContext>
+    </>
   );
 }
 
-function ListColumn({ list }: { list: List }) {
+function ListColumn({
+  list,
+  onOpen,
+}: {
+  list: List;
+  onOpen: (cardId: string) => void;
+}) {
   const { setNodeRef } = useDroppable({ id: list.id, data: { isList: true } });
 
   return (
@@ -186,7 +217,7 @@ function ListColumn({ list }: { list: List }) {
         {list.cards.length > 0 && (
           <ul className="cards" aria-label={`Cards in ${list.name}`}>
             {list.cards.map((card) => (
-              <CardItem key={card.id} card={card} />
+              <CardItem key={card.id} card={card} onOpen={onOpen} />
             ))}
           </ul>
         )}

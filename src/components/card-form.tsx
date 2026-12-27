@@ -5,18 +5,12 @@ import type { FormState } from "@/app/actions/boards";
 
 type RefusedCard = { error?: string; title?: string };
 
-/** The title box, for both adding and editing a card. Esc or Cancel closes it. */
+/** The title box for adding a card. Esc or Cancel closes it. */
 export function CardForm({
-  title,
-  submitLabel,
   save,
-  onSaved,
   onClose,
 }: {
-  title?: string;
-  submitLabel: string;
   save: (form: FormData) => Promise<FormState>;
-  onSaved?: () => void;
   onClose: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -26,7 +20,6 @@ export function CardForm({
       input.current?.focus();
       // The form resets itself afterwards, so hand a refused title back.
       if (error) return { error, title: String(form.get("title")) };
-      onSaved?.();
       return {};
     },
     {},
@@ -45,7 +38,7 @@ export function CardForm({
         name="title"
         aria-label="Card title"
         placeholder="Card title"
-        defaultValue={state.title ?? title}
+        defaultValue={state.title}
         autoComplete="off"
         autoFocus
         required
@@ -57,7 +50,7 @@ export function CardForm({
       )}
       <div className="actions">
         <button type="submit" disabled={saving}>
-          {submitLabel}
+          Add
         </button>
         <button type="button" className="quiet" onClick={onClose}>
           Cancel

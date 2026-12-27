@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { maxCardTitle, maxDescription } from "@/lib/card-options";
 import * as cards from "@/lib/cards";
 import { db } from "@/lib/db";
 import type { FormState } from "./boards";
 
 // Anyone can call these directly, so each one checks the user and its input.
 
-const titleError = `Enter a title of up to ${cards.maxCardTitle} characters.`;
+const titleError = `Enter a title of up to ${maxCardTitle} characters.`;
 
 export async function addCard(
   listId: string,
@@ -23,14 +24,26 @@ export async function addCard(
   return {};
 }
 
-export async function renameCard(
+export async function updateCard(
   id: string,
   form: FormData,
 ): Promise<FormState> {
   const user = await requireUser();
   const title = cards.parseCardTitle(form.get("title"));
   if (!title) return { error: titleError };
-  const boardId = cards.renameCard(db, user.id, String(id), title);
+  const description = cards.parseDescription(form.get("description"));
+  if (description === null) {
+    return {
+      error: `Enter a description of up to ${maxDescription.toLocaleString("en")} characters.`,
+    };
+  }
+  const dueDate = cards.parseDueDate(form.get("dueDate"));
+  if (dueDate === undefined) return { error: "Enter a real due date." };
+  const boardId = cards.updateCard(db, user.id, String(id), {
+    title,
+    description,
+    dueDate,
+  });
   if (!boardId) return { error: "This card no longer exists." };
   revalidatePath(`/boards/${boardId}`);
   return {};

@@ -24,6 +24,29 @@ export const changes = [
      position integer not null
    );
    create index card_listId on card(listId);`,
+  `alter table card add column description text not null default '';
+   alter table card add column dueDate text;
+   create table label (
+     id text primary key,
+     boardId text not null references board(id) on delete cascade,
+     name text not null,
+     color text not null
+   );
+   create index label_boardId on label(boardId);
+   create table cardLabel (
+     cardId text not null references card(id) on delete cascade,
+     labelId text not null references label(id) on delete cascade,
+     primary key (cardId, labelId)
+   );
+   create index cardLabel_labelId on cardLabel(labelId);
+   create table checklistItem (
+     id text primary key,
+     cardId text not null references card(id) on delete cascade,
+     text text not null,
+     done integer not null default 0,
+     position integer not null
+   );
+   create index checklistItem_cardId on checklistItem(cardId);`,
 ];
 
 export function applySchema(database: Database.Database) {

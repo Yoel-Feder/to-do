@@ -9,8 +9,30 @@ import {
   parseBoardName,
   renameBoard,
 } from "./boards";
-import { addCard, moveCard, parseCardTitle, renameCard } from "./cards";
+import {
+  addCard,
+  moveCard,
+  parseCardTitle,
+  parseDescription,
+  parseDueDate,
+  updateCard,
+} from "./cards";
+import {
+  addItem,
+  deleteItem,
+  editItem,
+  parseItemText,
+  setItemDone,
+} from "./checklist";
 import { createAuth } from "./create-auth";
+import {
+  createLabel,
+  deleteLabel,
+  parseLabelColor,
+  parseLabelName,
+  setCardLabel,
+  updateLabel,
+} from "./labels";
 import { applySchema, changes } from "./schema";
 import { findTemplate, templates } from "./templates";
 
@@ -132,11 +154,18 @@ test("deleting a board removes its cards and no others", () => {
   expect(cardTitles(ada, home)).toEqual([["Task"]]);
 });
 
+/** Replaces the board tables with empty ones from an earlier version. */
+function goBackTo(version: number) {
+  db.exec(
+    `drop table checklistItem; drop table cardLabel; drop table label;
+     drop table card; drop table list; drop table board;`,
+  );
+  for (const change of changes.slice(0, version)) db.exec(change);
+  db.pragma(`user_version = ${version}`);
+}
+
 test("upgrading from version 1 keeps accounts and boards, and allows cards", () => {
-  // Go back to a database from before cards existed.
-  db.exec("drop table card; drop table list; drop table board;");
-  db.exec(changes[0]);
-  db.pragma("user_version = 1");
+  goBackTo(1);
   const id = createBoard(db, ada, "Work", ["To do", "Done"]);
   const lists = db.prepare("select id, name from list order by position").all();
 
@@ -150,14 +179,20 @@ test("upgrading from version 1 keeps accounts and boards, and allows cards", () 
   expect(cardTitles(ada, id)).toEqual([["New"], []]);
 });
 
+const details = (title: string, description = "", dueDate: string | null = null) => ({
+  title,
+  description,
+  dueDate,
+});
+
 test("owners can edit a card, which keeps its place; nobody else can", () => {
   const id = createBoard(db, ada, "Work", ["To do"]);
   const [list] = getBoard(db, ada, id)!.lists;
   for (const title of ["One", "Two", "Three"]) addCard(db, ada, list.id, title);
   const two = getBoard(db, ada, id)!.lists[0].cards[1];
-  expect(renameCard(db, ada, two.id, "Changed")).toBe(id);
-  expect(renameCard(db, bob, two.id, "Hijacked")).toBeNull();
-  expect(renameCard(db, ada, "nope", "Lost")).toBeNull();
+  expect(updateCard(db, ada, two.id, details("Changed"))).toBe(id);
+  expect(updateCard(db, bob, two.id, details("Hijacked"))).toBeNull();
+  expect(updateCard(db, ada, "nope", details("Lost"))).toBeNull();
   expect(cardTitles(ada, id)).toEqual([["One", "Changed", "Three"]]);
 });
 
@@ -204,4 +239,158 @@ test("cards can't be moved by others, or onto another board", () => {
   expect(moveCard(db, ada, a.id, listOf(ada, other), null)).toBeNull();
   expect(moveCard(db, ada, a.id, "nope", null)).toBeNull();
   expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
+});
+
+test("upgrading from version 2 keeps cards, which start without details", () => {
+  goBackTo(2);
+  const id = createBoard(db, ada, "Work", ["To do"]);
+  const list = db.prepare("select id from list").get() as { id: string };
+  addCard(db, ada, list.id, "Old");
+
+  applySchema(db);
+
+  expect(getBoard(db, ada, id)?.lists[0].cards).toEqual([
+    {
+      id: expect.any(String),
+      ...details("Old"),
+      labels: [],
+      checklist: [],
+    },
+  ]);
+});
+
+const cardsOf = (boardId: string) =>
+  getBoard(db, ada, boardId)!.lists.flatMap((list) => list.cards);
+
+test("a description and due date can be saved and cleared", () => {
+  const { id, a } = boardWithCards();
+  const full = details("A", "Line one\nLine two", "2027-01-31");
+  expect(updateCard(db, ada, a.id, full)).toBe(id);
+  expect(cardsOf(id)[0]).toMatchObject(full);
+  expect(cardsOf(id)[1]).toMatchObject(details("B"));
+  updateCard(db, ada, a.id, details("A"));
+  expect(cardsOf(id)[0]).toMatchObject(details("A"));
+});
+
+test("descriptions are tidied, and long ones refused", () => {
+  expect(parseDescription("  one\r\ntwo ")).toBe("one\ntwo");
+  expect(parseDescription("")).toBe("");
+  expect(parseDescription("x".repeat(10_000))).toHaveLength(10_000);
+  for (const bad of ["x".repeat(10_001), null, 5]) {
+    expect(parseDescription(bad)).toBeNull();
+  }
+});
+
+test("only real days are due dates", () => {
+  expect(parseDueDate("")).toBeNull();
+  expect(parseDueDate("2028-02-29")).toBe("2028-02-29");
+  for (const bad of ["2027-02-29", "2027-13-01", "2027-1-1", "soon", null, 5]) {
+    expect(parseDueDate(bad)).toBeUndefined();
+  }
+});
+
+test("label names, colors and checklist items are checked", () => {
+  expect(parseLabelName("  Urgent ")).toBe("Urgent");
+  expect(parseItemText("  Milk ")).toBe("Milk");
+  for (const bad of ["", "  ", null, 5]) {
+    expect(parseLabelName(bad)).toBeNull();
+    expect(parseItemText(bad)).toBeNull();
+  }
+  expect(parseLabelName("x".repeat(51))).toBeNull();
+  expect(parseItemText("x".repeat(201))).toBeNull();
+  expect(parseLabelColor("red")).toBe("red");
+  expect(parseLabelColor("pink; display: none")).toBeNull();
+});
+
+const labelNames = (boardId: string) =>
+  cardsOf(boardId).map((card) => card.labels.map((label) => label.name));
+
+test("labels go on and off cards, and belong to the board", () => {
+  const { id, a, b } = boardWithCards();
+  expect(createLabel(db, ada, a.id, "Urgent", "red")).toBe(id);
+  createLabel(db, ada, a.id, "Home", "blue");
+  const [urgent, home] = getBoard(db, ada, id)!.labels;
+  expect(urgent).toMatchObject({ name: "Urgent", color: "red" });
+  expect(labelNames(id)).toEqual([["Urgent", "Home"], [], []]);
+
+  // On the card in the board's order, whichever was put on first.
+  setCardLabel(db, ada, b.id, home.id, true);
+  expect(setCardLabel(db, ada, b.id, urgent.id, true)).toBe(id);
+  setCardLabel(db, ada, b.id, urgent.id, true);
+  setCardLabel(db, ada, a.id, home.id, false);
+  expect(labelNames(id)).toEqual([["Urgent"], ["Urgent", "Home"], []]);
+
+  expect(updateLabel(db, ada, urgent.id, "Now", "orange")).toBe(id);
+  expect(cardsOf(id)[0].labels).toEqual([
+    { id: urgent.id, name: "Now", color: "orange" },
+  ]);
+  expect(deleteLabel(db, ada, urgent.id)).toBe(id);
+  expect(labelNames(id)).toEqual([[], ["Home"], []]);
+  expect(countRows("cardLabel")).toBe(1);
+});
+
+test("a label can't go on a card of another board", () => {
+  const { id, a } = boardWithCards();
+  createLabel(db, ada, a.id, "Urgent", "red");
+  const [label] = getBoard(db, ada, id)!.labels;
+  const other = createBoard(db, ada, "Other", ["To do"]);
+  addCard(db, ada, getBoard(db, ada, other)!.lists[0].id, "Task");
+  expect(setCardLabel(db, ada, cardsOf(other)[0].id, label.id, true)).toBeNull();
+  expect(labelNames(other)).toEqual([[]]);
+  expect(getBoard(db, ada, other)?.labels).toEqual([]);
+});
+
+test("checklist items can be added, ticked, edited and deleted", () => {
+  const { id, a } = boardWithCards();
+  for (const text of ["One", "Two", "Three"]) {
+    expect(addItem(db, ada, a.id, text)).toBe(id);
+  }
+  const [one, two, three] = cardsOf(id)[0].checklist;
+  expect(setItemDone(db, ada, two.id, true)).toBe(id);
+  expect(editItem(db, ada, three.id, "3")).toBe(id);
+  expect(deleteItem(db, ada, one.id)).toBe(id);
+  addItem(db, ada, a.id, "Four");
+  expect(cardsOf(id)[0].checklist).toEqual([
+    { id: two.id, text: "Two", done: true },
+    { id: three.id, text: "3", done: false },
+    { id: expect.any(String), text: "Four", done: false },
+  ]);
+  setItemDone(db, ada, two.id, false);
+  expect(cardsOf(id)[0].checklist[0].done).toBe(false);
+  expect(deleteItem(db, ada, one.id)).toBeNull();
+});
+
+test("nobody can change the details of another user's card", () => {
+  const { id, a } = boardWithCards();
+  createLabel(db, ada, a.id, "Urgent", "red");
+  addItem(db, ada, a.id, "Item");
+  const before = getBoard(db, ada, id)!;
+  const [label] = before.labels;
+  const [item] = before.lists[0].cards[0].checklist;
+
+  expect(updateCard(db, bob, a.id, details("X", "X", "2027-01-01"))).toBeNull();
+  expect(createLabel(db, bob, a.id, "X", "red")).toBeNull();
+  expect(updateLabel(db, bob, label.id, "X", "blue")).toBeNull();
+  expect(deleteLabel(db, bob, label.id)).toBeNull();
+  expect(setCardLabel(db, bob, a.id, label.id, false)).toBeNull();
+  expect(addItem(db, bob, a.id, "X")).toBeNull();
+  expect(editItem(db, bob, item.id, "X")).toBeNull();
+  expect(setItemDone(db, bob, item.id, true)).toBeNull();
+  expect(deleteItem(db, bob, item.id)).toBeNull();
+  expect(getBoard(db, ada, id)).toEqual(before);
+});
+
+test("details move with the card, and go when the board is deleted", () => {
+  const { id, doing, a } = boardWithCards();
+  updateCard(db, ada, a.id, details("A", "Notes", "2027-01-31"));
+  createLabel(db, ada, a.id, "Urgent", "red");
+  addItem(db, ada, a.id, "Item");
+  const [before] = cardsOf(id);
+  moveCard(db, ada, a.id, doing.id, null);
+  expect(getBoard(db, ada, id)!.lists[1].cards).toEqual([before]);
+
+  deleteBoard(db, ada, id);
+  for (const table of ["card", "label", "cardLabel", "checklistItem"]) {
+    expect(countRows(table)).toBe(0);
+  }
 });

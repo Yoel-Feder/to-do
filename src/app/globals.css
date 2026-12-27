@@ -56,6 +56,7 @@ label {
 }
 
 input,
+textarea,
 button {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
@@ -63,7 +64,8 @@ button {
   font: inherit;
 }
 
-input {
+input,
+textarea {
   border: 1px solid var(--border);
   background: transparent;
   color: inherit;
@@ -106,7 +108,13 @@ a {
   width: 100%;
 }
 
-h2 {
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+h2,
+h3 {
   font-size: 1rem;
   line-height: 1.3;
 }
@@ -196,6 +204,8 @@ button.danger {
 }
 
 .lists {
+  /* Keeps the cards' hidden text from widening the page. */
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
@@ -218,10 +228,10 @@ button.danger {
   gap: 0.5rem;
 }
 
-.card-title {
+.card-face {
   width: 100%;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   background: var(--background);
   color: var(--text);
@@ -234,7 +244,7 @@ button.danger {
   -webkit-touch-callout: none;
 }
 
-.card-title.dragging {
+.card-face.dragging {
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
@@ -245,12 +255,80 @@ button.danger {
   opacity: 0.4;
 }
 
-.card-title span {
-  color: var(--muted);
+.card-face:hover {
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.card-title:hover {
-  box-shadow: inset 0 0 0 1px var(--border);
+.labels,
+.summary,
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.summary {
+  gap: 0.25rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.label {
+  max-width: 100%;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.label[data-color="red"] {
+  background: light-dark(#ffd9d5, #6b1d18);
+  color: light-dark(#7a1610, #ffdad6);
+}
+
+.label[data-color="orange"] {
+  background: light-dark(#ffdfc2, #63350c);
+  color: light-dark(#6b3300, #ffdcc0);
+}
+
+.label[data-color="yellow"] {
+  background: light-dark(#fbe9a0, #564600);
+  color: light-dark(#574400, #fbe7a0);
+}
+
+.label[data-color="green"] {
+  background: light-dark(#cdeecb, #1d4d26);
+  color: light-dark(#17501f, #cdeecb);
+}
+
+.label[data-color="teal"] {
+  background: light-dark(#c3eeea, #0f4b47);
+  color: light-dark(#0b4d49, #c3eeea);
+}
+
+.label[data-color="blue"] {
+  background: light-dark(#d3e4ff, #1b4175);
+  color: light-dark(#123f7a, #d6e6ff);
+}
+
+.label[data-color="purple"] {
+  background: light-dark(#ebdcff, #4a2f78);
+  color: light-dark(#50288a, #ecdfff);
+}
+
+.label[data-color="gray"] {
+  background: light-dark(#dfe5e2, #414b47);
+  color: light-dark(#38423e, #e3e9e6);
+}
+
+/* Hidden from sight, but still read out by screen readers. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .card-form {
@@ -328,4 +406,122 @@ dialog {
 
 dialog::backdrop {
   background: rgb(0 0 0 / 0.5);
+}
+
+.card-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-wrap: anywhere;
+}
+
+.card-dialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.card-dialog:focus-visible,
+.card-dialog h3:focus-visible {
+  outline: none;
+}
+
+.card-dialog .bar {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.card-dialog form > button[type="submit"] {
+  justify-self: start;
+}
+
+.card-dialog input[type="date"] {
+  justify-self: start;
+}
+
+.card-dialog section {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.card-dialog section > button {
+  justify-self: start;
+}
+
+.notice {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.rows {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tick {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.tick label {
+  min-height: 2.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 0.75rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.tick input,
+.colors input {
+  min-height: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--accent);
+}
+
+.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.label-form {
+  gap: 0.75rem;
+}
+
+.colors .label {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+
+.item-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.item-form input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.item-form .error {
+  width: 100%;
 }

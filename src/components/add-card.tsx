@@ -16,7 +16,6 @@ export function AddCard({
   if (view === "open") {
     return (
       <CardForm
-        submitLabel="Add"
         save={(form) => addCard(listId, form)}
         onClose={() => setView("closed")}
       />
