@@ -16,7 +16,6 @@ import {
   parseCardTitle,
   parseDescription,
   parseDueDate,
-  reorderCard,
   updateCard,
 } from "./cards";
 import {
@@ -209,44 +208,26 @@ function boardWithCards() {
   return { id, toDo, doing, a, b, c };
 }
 
-test("cards keep their order when they move to another list", () => {
+test("cards move to another list, at the bottom or above a given card", () => {
   const { id, toDo, doing, a, b, c } = boardWithCards();
-  expect(moveCard(db, ada, c.id, doing.id)).toBe(id);
-  expect(cardTitles(ada, id)).toEqual([["A", "B"], ["C"]]);
-  moveCard(db, ada, a.id, doing.id);
-  expect(cardTitles(ada, id)).toEqual([["B"], ["A", "C"]]);
-  moveCard(db, ada, b.id, doing.id);
-  expect(cardTitles(ada, id)).toEqual([[], ["A", "B", "C"]]);
-  // And back again.
-  moveCard(db, ada, b.id, toDo.id);
-  moveCard(db, ada, a.id, toDo.id);
-  expect(cardTitles(ada, id)).toEqual([["A", "B"], ["C"]]);
-  // New cards still go to the bottom.
-  addCard(db, ada, toDo.id, "New");
-  moveCard(db, ada, c.id, toDo.id);
-  expect(cardTitles(ada, id)).toEqual([["A", "B", "C", "New"], []]);
-});
-
-test("cards can be reordered within a list, and keep that order elsewhere", () => {
-  const { id, doing, a, b, c } = boardWithCards();
-  expect(reorderCard(db, ada, c.id, a.id)).toBe(id);
-  expect(cardTitles(ada, id)).toEqual([["C", "A", "B"], []]);
-  for (const card of [b, a, c]) moveCard(db, ada, card.id, doing.id);
+  expect(moveCard(db, ada, a.id, doing.id, null)).toBe(id);
+  expect(cardTitles(ada, id)).toEqual([["B", "C"], ["A"]]);
+  moveCard(db, ada, c.id, doing.id, a.id);
+  expect(cardTitles(ada, id)).toEqual([["B"], ["C", "A"]]);
+  moveCard(db, ada, b.id, doing.id, "gone");
   expect(cardTitles(ada, id)).toEqual([[], ["C", "A", "B"]]);
-  reorderCard(db, ada, c.id, null);
-  expect(cardTitles(ada, id)).toEqual([[], ["A", "B", "C"]]);
-  reorderCard(db, ada, a.id, "gone");
-  expect(cardTitles(ada, id)).toEqual([[], ["B", "C", "A"]]);
+  // New cards still go to the bottom.
+  addCard(db, ada, doing.id, "New");
+  addCard(db, ada, toDo.id, "First");
+  expect(cardTitles(ada, id)).toEqual([["First"], ["C", "A", "B", "New"]]);
 });
 
-test("reordering one list leaves the others as they are", () => {
-  const { id, doing, a, b, c } = boardWithCards();
-  for (const title of ["X", "Y"]) addCard(db, ada, doing.id, title);
-  moveCard(db, ada, b.id, doing.id);
-  reorderCard(db, ada, c.id, a.id);
-  expect(cardTitles(ada, id)).toEqual([["C", "A"], ["B", "X", "Y"]]);
-  expect(reorderCard(db, bob, a.id, c.id)).toBeNull();
-  expect(cardTitles(ada, id)).toEqual([["C", "A"], ["B", "X", "Y"]]);
+test("cards can be reordered within a list", () => {
+  const { id, toDo, a, c } = boardWithCards();
+  moveCard(db, ada, c.id, toDo.id, a.id);
+  expect(cardTitles(ada, id)).toEqual([["C", "A", "B"], []]);
+  moveCard(db, ada, c.id, toDo.id, null);
+  expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
 });
 
 test.each([3, 4])("upgrading from version %i puts cards in the order they were added", (version) => {
@@ -269,13 +250,11 @@ test.each([3, 4])("upgrading from version %i puts cards in the order they were a
   expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], ["X"]]);
   const places = db.prepare("select distinct position from card").all();
   expect(places).toHaveLength(4);
-  for (const card of ["c", "a", "b"]) moveCard(db, ada, card, lists[1].id);
-  expect(cardTitles(ada, id)).toEqual([[], ["A", "B", "C", "X"]]);
 
   // It only happens once, so an order made by hand afterwards stays.
-  reorderCard(db, ada, "x", "a");
+  moveCard(db, ada, "c", lists[0].id, "a");
   applySchema(db);
-  expect(cardTitles(ada, id)).toEqual([[], ["X", "A", "B", "C"]]);
+  expect(cardTitles(ada, id)).toEqual([["C", "A", "B"], ["X"]]);
 });
 
 test("cards can't be moved by others, or onto another board", () => {
@@ -284,11 +263,11 @@ test("cards can't be moved by others, or onto another board", () => {
   const other = createBoard(db, ada, "Other", ["To do"]);
   const listOf = (user: string, board: string) =>
     getBoard(db, user, board)!.lists[0].id;
-  expect(moveCard(db, bob, a.id, doing.id)).toBeNull();
-  expect(moveCard(db, bob, a.id, listOf(bob, bobs))).toBeNull();
-  expect(moveCard(db, ada, a.id, listOf(bob, bobs))).toBeNull();
-  expect(moveCard(db, ada, a.id, listOf(ada, other))).toBeNull();
-  expect(moveCard(db, ada, a.id, "nope")).toBeNull();
+  expect(moveCard(db, bob, a.id, doing.id, null)).toBeNull();
+  expect(moveCard(db, bob, a.id, listOf(bob, bobs), null)).toBeNull();
+  expect(moveCard(db, ada, a.id, listOf(bob, bobs), null)).toBeNull();
+  expect(moveCard(db, ada, a.id, listOf(ada, other), null)).toBeNull();
+  expect(moveCard(db, ada, a.id, "nope", null)).toBeNull();
   expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
 });
 
@@ -306,7 +285,6 @@ test("upgrading from version 2 keeps cards, which start without details", () => 
       ...details("Old"),
       labels: [],
       checklist: [],
-      position: expect.any(Number),
     },
   ]);
 });
@@ -438,7 +416,7 @@ test("details move with the card, and go when the board is deleted", () => {
   createLabel(db, ada, a.id, "Urgent", "red");
   addItem(db, ada, a.id, "Item");
   const [before] = cardsOf(id);
-  moveCard(db, ada, a.id, doing.id);
+  moveCard(db, ada, a.id, doing.id, null);
   expect(getBoard(db, ada, id)!.lists[1].cards).toEqual([before]);
 
   deleteBoard(db, ada, id);
@@ -480,7 +458,7 @@ test("deleting a list removes its cards and details, and no others", () => {
   const { id, toDo, doing, a, b } = boardWithCards();
   createLabel(db, ada, a.id, "Urgent", "red");
   addItem(db, ada, a.id, "Item");
-  moveCard(db, ada, b.id, doing.id);
+  moveCard(db, ada, b.id, doing.id, null);
   expect(deleteList(db, ada, toDo.id)).toBe(id);
   expect(cardTitles(ada, id)).toEqual([["B"]]);
   expect(countRows("card")).toBe(1);
@@ -518,8 +496,8 @@ test("owners can delete a card with its details; nobody else can", () => {
 
   // The gap it leaves doesn't upset the order.
   addCard(db, ada, toDo.id, "New");
-  moveCard(db, ada, a.id, toDo.id);
-  expect(cardTitles(ada, id)).toEqual([["A", "C", "New"], []]);
+  moveCard(db, ada, a.id, toDo.id, null);
+  expect(cardTitles(ada, id)).toEqual([["C", "New", "A"], []]);
 });
 
 test("the list of boards counts each board's lists and cards", () => {

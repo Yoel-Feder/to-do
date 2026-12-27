@@ -23,10 +23,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { startTransition, useOptimistic, useRef, useState } from "react";
-import type { FormState } from "@/app/actions/boards";
-import { moveCard, reorderCard } from "@/app/actions/cards";
+import { moveCard } from "@/app/actions/cards";
 import type { List } from "@/lib/boards";
-import { inOrder, reorder } from "@/lib/card-order";
 import type { Label } from "@/lib/labels";
 import { AddCard } from "./add-card";
 import { AddList } from "./add-list";
@@ -35,10 +33,7 @@ import { CardFace } from "./card-face";
 import { CardItem } from "./card-item";
 import { ListHeader } from "./list-header";
 
-/**
- * The board's lists. A card dragged to another list keeps its place in the
- * order; one dragged within its list goes where it is dropped.
- */
+/** The board's lists. Cards can be dragged within a list or to another one. */
 export function BoardLists({
   boardId,
   lists,
@@ -83,10 +78,6 @@ export function BoardLists({
   const findCard = (id: unknown) =>
     shown.flatMap((list) => list.cards).find((card) => card.id === id);
 
-  /** The list the card is in, wherever it is being dragged. */
-  const homeOf = (id: unknown) =>
-    saved.find((list) => list.cards.some((card) => card.id === id));
-
   function stop() {
     setDragged(null);
     setCardId(null);
@@ -94,71 +85,56 @@ export function BoardLists({
 
   // Only changes of list are handled here; the library shifts cards within one.
   function handleDragOver({ active, over }: DragOverEvent) {
+    const from = findList(active.id);
     const to = findList(over?.id);
     const card = findCard(active.id);
-    if (!to || !card || to.cards.includes(card)) return;
+    if (!over || !from || !to || !card || from === to) return;
+
+    const overIndex = to.cards.findIndex(({ id }) => id === over.id);
+    const activeRect = active.rect.current.translated;
+    const isBelow =
+      !!activeRect && activeRect.top > over.rect.top + over.rect.height / 2;
+    const index =
+      overIndex < 0 ? to.cards.length : overIndex + (isBelow ? 1 : 0);
 
     setDragged(
-      saved.map((list) => {
-        const cards = list.cards.filter((other) => other.id !== card.id);
-        return list.id === to.id
-          ? { ...list, cards: inOrder([...cards, card]) }
-          : { ...list, cards };
+      shown.map((list) => {
+        if (list === from) {
+          return { ...list, cards: list.cards.filter((c) => c !== card) };
+        }
+        if (list === to) {
+          return { ...list, cards: list.cards.toSpliced(index, 0, card) };
+        }
+        return list;
       }),
     );
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     stop();
-    const id = String(active.id);
-    const list = findList(id);
+    const list = findList(active.id);
     if (!over || !list) return;
 
-    const from = list.cards.findIndex((card) => card.id === id);
-    if (from < 0) return;
-    if (homeOf(id)?.id !== list.id) {
-      save(shown, () => moveCard(id, list.id));
-      return;
-    }
-
+    const from = list.cards.findIndex((card) => card.id === active.id);
     const to = list.cards.findIndex((card) => card.id === over.id);
-    if (to < 0 || to === from) return;
-    const nextId = cardAfter(arrayMove(list.cards, from, to), id);
-    const cards = reorder(list.cards, id, nextId);
-    save(
-      shown.map((other) => (other === list ? { ...list, cards } : other)),
-      () => reorderCard(id, nextId),
-    );
-  }
+    const cards = to < 0 ? list.cards : arrayMove(list.cards, from, to);
+    const id = String(active.id);
+    const nextId = cardAfter(cards, id);
+    const before = saved.find((other) => other.id === list.id);
+    const unmoved =
+      before?.cards.some((card) => card.id === id) &&
+      cardAfter(before.cards, id) === nextId;
+    if (unmoved) return;
 
-  function save(next: List[], action: () => Promise<FormState>) {
     setError(undefined);
     startTransition(async () => {
-      showSaving(next);
-      const result = await action();
+      showSaving(
+        shown.map((other) => (other === list ? { ...list, cards } : other)),
+      );
+      const result = await moveCard(id, list.id, nextId);
       if (result.error) startTransition(() => setError(result.error));
     });
   }
-
-  /**
-   * The list the pointer is level with, even below its last card. In the list
-   * the card came from, the nearest card. In another, the card's own place.
-   */
-  const findTarget: CollisionDetection = (args) => {
-    const id = nearestList(args);
-    if (id === undefined) return [];
-    const list = shown.find((other) => other.id === id);
-    if (homeOf(args.active.id)?.id !== id) {
-      const isHere = list?.cards.some((card) => card.id === args.active.id);
-      return [{ id: isHere ? args.active.id : id }];
-    }
-    const cards = args.droppableContainers.filter(
-      (container) => container.data.current?.sortable?.containerId === id,
-    );
-    return cards.length > 0
-      ? closestCenter({ ...args, droppableContainers: cards })
-      : [{ id }];
-  };
 
   const titleOf = (id: unknown) => findCard(id)?.title ?? "card";
   const announcements: Announcements = {
@@ -277,14 +253,14 @@ function cardAfter(cards: { id: string }[], id: string) {
   return cards[cards.findIndex((card) => card.id === id) + 1]?.id ?? null;
 }
 
-function nearestList({
-  collisionRect,
-  droppableContainers,
-  droppableRects,
-  pointerCoordinates,
-}: Parameters<CollisionDetection>[0]) {
+/**
+ * The list the pointer is level with, even below its last card, then the
+ * nearest card in it.
+ */
+const findTarget: CollisionDetection = (args) => {
+  const { collisionRect, droppableContainers, droppableRects } = args;
   const x =
-    pointerCoordinates?.x ?? collisionRect.left + collisionRect.width / 2;
+    args.pointerCoordinates?.x ?? collisionRect.left + collisionRect.width / 2;
   const distance = (id: string | number) => {
     const rect = droppableRects.get(id);
     return rect ? Math.max(rect.left - x, x - rect.right, 0) : Infinity;
@@ -292,5 +268,12 @@ function nearestList({
   const [list] = droppableContainers
     .filter((container) => container.data.current?.isList)
     .sort((a, b) => distance(a.id) - distance(b.id));
-  return list?.id;
-}
+  if (!list) return [];
+
+  const cards = droppableContainers.filter(
+    (container) => container.data.current?.sortable?.containerId === list.id,
+  );
+  return cards.length > 0
+    ? closestCenter({ ...args, droppableContainers: cards })
+    : [{ id: list.id }];
+};
