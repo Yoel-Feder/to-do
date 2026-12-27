@@ -7,12 +7,14 @@ import { maxListName } from "@/lib/card-options";
 import { Menu } from "./menu";
 import { SaveForm } from "./save-form";
 
-/** A list's name, with the controls to rename or delete the list. */
+/** A list's name, with the controls to rename or delete it, if allowed. */
 export function ListHeader({
   list,
+  canEdit,
   onDeleted,
 }: {
   list: List;
+  canEdit: boolean;
   onDeleted: () => void;
 }) {
   const [view, setView] = useState<"start" | "editing" | "deleting" | "closed">(
@@ -100,21 +102,23 @@ export function ListHeader({
           {list.cards.length === 1 ? " card" : " cards"}
         </span>
       </span>
-      <Menu label={`Menu for ${list.name}`} autoFocus={view === "closed"}>
-        <button type="button" onClick={() => setView("editing")}>
-          Rename list
-        </button>
-        <button
-          type="button"
-          className="risky"
-          onClick={() => {
-            setError(undefined);
-            setView("deleting");
-          }}
-        >
-          Delete list
-        </button>
-      </Menu>
+      {canEdit && (
+        <Menu label={`Menu for ${list.name}`} autoFocus={view === "closed"}>
+          <button type="button" onClick={() => setView("editing")}>
+            Rename list
+          </button>
+          <button
+            type="button"
+            className="risky"
+            onClick={() => {
+              setError(undefined);
+              setView("deleting");
+            }}
+          >
+            Delete list
+          </button>
+        </Menu>
+      )}
     </div>
   );
 }

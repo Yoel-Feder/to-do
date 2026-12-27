@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { Card } from "@/lib/cards";
+import { formatDay } from "./card-face";
+import { Icon } from "./icon";
+
+/** The window about a card for people who can only view the board. */
+export function CardView({
+  card,
+  listName,
+  onClose,
+}: {
+  card: Card;
+  listName: string;
+  onClose: () => void;
+}) {
+  const { title, description, dueDate, labels, checklist } = card;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const done = checklist.filter((item) => item.done).length;
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="view-dialog"
+      aria-labelledby="card-title"
+      onClose={onClose}
+    >
+      <header className="dialog-header">
+        <div>
+          <h2 id="card-title">{title}</h2>
+          <p className="muted">List: {listName}</p>
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Close"
+          onClick={() => dialog.current?.close()}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      {labels.length > 0 && (
+        <section>
+          <h3>Labels</h3>
+          <p className="labels">
+            {labels.map((label) => (
+              <span key={label.id} className="label" data-color={label.color}>
+                {label.name}
+              </span>
+            ))}
+          </p>
+        </section>
+      )}
+      {dueDate && (
+        <section>
+          <h3>Due date</h3>
+          <p>{formatDay(dueDate)}</p>
+        </section>
+      )}
+      <section>
+        <h3>Description</h3>
+        {description ? (
+          <p className="description">{description}</p>
+        ) : (
+          <p className="muted">No description.</p>
+        )}
+      </section>
+      {checklist.length > 0 && (
+        <section>
+          <h3>
+            Checklist{" "}
+            <span className="muted">
+              {done} of {checklist.length} done
+            </span>
+          </h3>
+          <ul className="rows">
+            {checklist.map((item) => (
+              <li key={item.id} className="tick">
+                <label>
+                  <input type="checkbox" checked={item.done} disabled readOnly />
+                  <span className={item.done ? "done" : undefined}>
+                    {item.text}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </dialog>
+  );
+}

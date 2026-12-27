@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import * as boards from "@/lib/boards";
 import { db } from "@/lib/db";
 import { findTemplate } from "@/lib/templates";
+import { saveChange } from "./save-change";
 
 // Anyone can call these directly, so each one checks the user and its input.
 
@@ -34,11 +34,10 @@ export async function renameBoard(
   const user = await requireUser();
   const name = boards.parseBoardName(form.get("name"));
   if (!name) return { error: nameError };
-  if (!boards.renameBoard(db, user.id, String(id), name)) {
-    return { error: "This board no longer exists." };
-  }
-  revalidatePath(`/boards/${id}`);
-  return {};
+  return saveChange(
+    () => (boards.renameBoard(db, user.id, String(id), name) ? id : null),
+    "This board no longer exists.",
+  );
 }
 
 export async function deleteBoard(id: string) {

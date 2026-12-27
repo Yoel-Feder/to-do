@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { maxListName } from "@/lib/card-options";
 import { db } from "@/lib/db";
 import * as lists from "@/lib/lists";
 import type { FormState } from "./boards";
+import { saveChange } from "./save-change";
 
 // Anyone can call these directly, so each one checks the user and its input.
 
@@ -19,10 +19,10 @@ export async function addList(
   const user = await requireUser();
   const name = lists.parseListName(form.get("name"));
   if (!name) return { error: nameError };
-  const id = lists.addList(db, user.id, String(boardId), name);
-  if (!id) return { error: "This board no longer exists." };
-  revalidatePath(`/boards/${id}`);
-  return {};
+  return saveChange(
+    () => lists.addList(db, user.id, String(boardId), name),
+    "This board no longer exists.",
+  );
 }
 
 export async function renameList(
@@ -32,16 +32,16 @@ export async function renameList(
   const user = await requireUser();
   const name = lists.parseListName(form.get("name"));
   if (!name) return { error: nameError };
-  const boardId = lists.renameList(db, user.id, String(id), name);
-  if (!boardId) return { error: goneError };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
+  return saveChange(
+    () => lists.renameList(db, user.id, String(id), name),
+    goneError,
+  );
 }
 
 export async function deleteList(id: string): Promise<FormState> {
   const user = await requireUser();
-  const boardId = lists.deleteList(db, user.id, String(id));
-  if (!boardId) return { error: goneError };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
+  return saveChange(
+    () => lists.deleteList(db, user.id, String(id)),
+    goneError,
+  );
 }
