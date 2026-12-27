@@ -1,7 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import type { Card } from "@/lib/cards";
+import { Icon } from "./icon";
+import { useToday } from "./use-today";
 
 /** What a card shows on the board: its title, and a summary of its details. */
 export function CardFace({ card }: { card: Card }) {
@@ -21,23 +22,29 @@ export function CardFace({ card }: { card: Card }) {
           ))}
         </span>
       )}
-      <span>{title}</span>
+      <span className="title">{title}</span>
       {(dueDate || description || checklist.length > 0) && (
         <span className="summary">
           {dueDate && (
-            <span className={isOverdue ? "error" : undefined}>
-              {isOverdue ? "Overdue" : "Due"} {formatDay(dueDate)}
+            <span className={isOverdue ? "overdue" : undefined}>
+              <Icon name="calendar" />
+              {isOverdue ? (
+                "Overdue "
+              ) : (
+                <span className="hidden">Due </span>
+              )}
+              {formatDay(dueDate)}
             </span>
           )}
           {description && (
             <span title="Has a description">
-              <span aria-hidden="true">≡</span>
+              <Icon name="text" />
               <span className="hidden">Has a description</span>
             </span>
           )}
           {checklist.length > 0 && (
             <span title="Checklist">
-              <span aria-hidden="true">✓ </span>
+              <Icon name="check" />
               {done}/{checklist.length}
               <span className="hidden"> done</span>
             </span>
@@ -55,21 +62,4 @@ const dayFormat = new Intl.DateTimeFormat("en", {
 
 function formatDay(day: string) {
   return dayFormat.format(new Date(`${day}T00:00:00Z`));
-}
-
-/**
- * Today where the visitor is, like "2027-01-31". Null until the page has
- * loaded, as the server doesn't know their time zone.
- */
-function useToday() {
-  return useSyncExternalStore(
-    () => () => {},
-    () => {
-      const now = new Date();
-      return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-        .map((part) => String(part).padStart(2, "0"))
-        .join("-");
-    },
-    () => null,
-  );
 }

@@ -10,6 +10,7 @@ import {
 import { maxItemText } from "@/lib/card-options";
 import type { Card } from "@/lib/cards";
 import type { ChecklistItem } from "@/lib/checklist";
+import { Icon } from "./icon";
 import { SaveCheckbox } from "./save-checkbox";
 import { SaveForm } from "./save-form";
 
@@ -29,6 +30,12 @@ export function CardChecklist({ card }: { card: Card }) {
           </span>
         )}
       </h3>
+      {items.length > 0 && (
+        // The heading says the same in words.
+        <div className="progress" aria-hidden="true">
+          <div style={{ width: `${(done / items.length) * 100}%` }} />
+        </div>
+      )}
       {items.length > 0 && (
         <ul className="rows">
           {items.map((item) => (
@@ -121,19 +128,19 @@ function ItemRow({
       >
         <span className={item.done ? "done" : undefined}>{item.text}</span>
       </SaveCheckbox>
-      <div className="actions">
+      <div className="item-actions">
         <button
           type="button"
-          className="quiet"
+          className="icon-button"
           aria-label={`Edit ${item.text}`}
           autoFocus={view === "closed"}
           onClick={() => setView("editing")}
         >
-          Edit
+          <Icon name="pencil" />
         </button>
         <button
           type="button"
-          className="quiet"
+          className="icon-button"
           aria-label={`Delete ${item.text}`}
           disabled={deleting}
           onClick={() =>
@@ -144,7 +151,7 @@ function ItemRow({
             })
           }
         >
-          Delete
+          <Icon name="trash" />
         </button>
       </div>
       {error && (

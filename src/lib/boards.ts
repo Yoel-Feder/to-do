@@ -4,6 +4,12 @@ import { listCards, type Card } from "./cards";
 import { listLabels } from "./labels";
 
 export type Board = { id: string; name: string };
+export type BoardSummary = Board & {
+  lists: number;
+  cards: number;
+  /** One for every card that has a due date. */
+  dueDates: string[];
+};
 export type List = { id: string; name: string; cards: Card[] };
 
 export const maxBoardName = 100;
@@ -18,11 +24,23 @@ export function parseBoardName(value: unknown) {
 // Every function takes the user's id and only touches boards they own.
 
 export function listBoards(db: Database.Database, userId: string) {
-  return db
+  const boards = db
     .prepare(
-      "select id, name from board where userId = ? order by createdAt, rowid",
+      `select id, name,
+         (select count(*) from list where boardId = board.id) as lists,
+         (select count(*) from card join list on list.id = card.listId
+           where boardId = board.id) as cards,
+         (select group_concat(dueDate) from card join list on list.id = card.listId
+           where boardId = board.id) as dueDates
+       from board where userId = ? order by createdAt, rowid`,
     )
-    .all(userId) as Board[];
+    .all(userId) as (Omit<BoardSummary, "dueDates"> & {
+    dueDates: string | null;
+  })[];
+  return boards.map((board): BoardSummary => ({
+    ...board,
+    dueDates: board.dueDates?.split(",") ?? [],
+  }));
 }
 
 export function getBoard(db: Database.Database, userId: string, id: string) {

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteList, renameList } from "@/app/actions/lists";
 import type { List } from "@/lib/boards";
 import { maxListName } from "@/lib/card-options";
+import { Menu } from "./menu";
 import { SaveForm } from "./save-form";
 
 /** A list's name, with the controls to rename or delete the list. */
@@ -46,16 +47,6 @@ export function ListHeader({
               </button>
               <button type="button" className="quiet" onClick={close}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => {
-                  setError(undefined);
-                  setView("deleting");
-                }}
-              >
-                Delete list
               </button>
             </div>
           </>
@@ -103,15 +94,27 @@ export function ListHeader({
   return (
     <div className="list-header">
       <h2>{list.name}</h2>
-      <button
-        type="button"
-        className="quiet"
-        aria-label={`Edit list ${list.name}`}
-        autoFocus={view === "closed"}
-        onClick={() => setView("editing")}
-      >
-        Edit
-      </button>
+      <span className="count">
+        {list.cards.length}
+        <span className="hidden">
+          {list.cards.length === 1 ? " card" : " cards"}
+        </span>
+      </span>
+      <Menu label={`Menu for ${list.name}`} autoFocus={view === "closed"}>
+        <button type="button" onClick={() => setView("editing")}>
+          Rename list
+        </button>
+        <button
+          type="button"
+          className="risky"
+          onClick={() => {
+            setError(undefined);
+            setView("deleting");
+          }}
+        >
+          Delete list
+        </button>
+      </Menu>
     </div>
   );
 }

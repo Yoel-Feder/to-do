@@ -8,12 +8,14 @@ import type { FormState } from "@/app/actions/boards";
  * `children` gets whether it is saving now.
  */
 export function SaveForm({
+  id,
   className,
   save,
   onSaved,
   onEscape,
   children,
 }: {
+  id?: string;
   className?: string;
   save: (form: FormData) => Promise<FormState>;
   onSaved?: (form: HTMLFormElement) => void;
@@ -26,6 +28,7 @@ export function SaveForm({
 
   return (
     <form
+      id={id}
       className={className}
       onSubmit={(event) => {
         // Not a form action, because React empties the form after those.

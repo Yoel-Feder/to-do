@@ -11,6 +11,7 @@ import type { FormState } from "@/app/actions/boards";
 import { labelColors, maxLabelName } from "@/lib/card-options";
 import type { Card } from "@/lib/cards";
 import type { Label } from "@/lib/labels";
+import { Icon } from "./icon";
 import { SaveCheckbox } from "./save-checkbox";
 import { SaveForm } from "./save-form";
 
@@ -53,12 +54,12 @@ export function CardLabels({
       ) : (
         <button
           type="button"
-          className="quiet"
+          className="add"
           // Closing the form puts the keyboard back here, but opening the card doesn't.
           autoFocus={view === "closed"}
           onClick={() => setView("adding")}
         >
-          + New label
+          <Icon name="plus" /> New label
         </button>
       )}
     </section>
@@ -139,12 +140,12 @@ function LabelRow({
       </SaveCheckbox>
       <button
         type="button"
-        className="quiet"
+        className="icon-button"
         aria-label={`Edit label ${label.name}`}
         autoFocus={view === "closed"}
         onClick={() => setView("editing")}
       >
-        Edit
+        <Icon name="pencil" />
       </button>
     </li>
   );

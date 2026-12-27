@@ -25,7 +25,7 @@ export function LogoutButton() {
 
   return (
     <>
-      <button type="button" className="quiet" onClick={handleLogout}>
+      <button type="button" className="quiet small" onClick={handleLogout}>
         Log out
       </button>
       {failed && (

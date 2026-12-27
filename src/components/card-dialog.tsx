@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { updateCard } from "@/app/actions/cards";
 import { maxCardTitle, maxDescription } from "@/lib/card-options";
 import type { Card } from "@/lib/cards";
@@ -8,21 +8,26 @@ import type { Label } from "@/lib/labels";
 import { CardChecklist } from "./card-checklist";
 import { CardLabels } from "./card-labels";
 import { DeleteCard } from "./delete-card";
+import { Icon } from "./icon";
 import { SaveForm } from "./save-form";
 
 /** The window with everything about a card. It is open for as long as it is shown. */
 export function CardDialog({
   card,
+  listName,
   boardLabels,
   onClose,
   onDeleted,
 }: {
   card: Card;
+  listName: string;
   boardLabels: Label[];
   onClose: () => void;
   onDeleted: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // The title, due date and Save button are outside the form, but belong to it.
+  const formId = useId();
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
@@ -46,7 +51,7 @@ export function CardDialog({
     <dialog
       ref={dialog}
       className="card-dialog"
-      aria-labelledby="card-dialog-title"
+      aria-label={card.title}
       tabIndex={-1}
       onClose={onClose}
       onCancel={(event) => {
@@ -60,14 +65,39 @@ export function CardDialog({
         closeUnlessChanged();
       }}
     >
-      <header className="bar">
-        <h2 id="card-dialog-title">{card.title}</h2>
+      <header className="dialog-header">
+        <div className="card-title">
+          <textarea
+            form={formId}
+            name="title"
+            aria-label="Title"
+            defaultValue={card.title}
+            maxLength={maxCardTitle}
+            rows={1}
+            autoComplete="off"
+            required
+            // A title is one line of text, however many lines it takes to show.
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+            onInput={(event) => {
+              const field = event.currentTarget;
+              if (/[\r\n]/.test(field.value)) {
+                field.value = field.value.replace(/[\r\n]+/g, " ");
+              }
+            }}
+          />
+          <p className="muted">List: {listName}</p>
+        </div>
         <button
           type="button"
-          className="quiet"
+          className="icon-button"
+          aria-label="Close"
           onClick={() => closeUnlessChanged()}
         >
-          Close
+          <Icon name="close" />
         </button>
       </header>
       {asking && (
@@ -87,56 +117,55 @@ export function CardDialog({
           </div>
         </div>
       )}
-      <SaveForm
-        save={(form) => updateCard(card.id, form)}
-        onSaved={closeUnlessChanged}
-      >
-        {(saving) => (
-          <>
-            <label>
-              Title
-              <input
-                name="title"
-                defaultValue={card.title}
-                maxLength={maxCardTitle}
-                autoComplete="off"
-                required
-              />
-            </label>
-            <label>
-              Description
-              <textarea
-                name="description"
-                defaultValue={card.description}
-                maxLength={maxDescription}
-                rows={5}
-              />
-            </label>
-            <label>
-              Due date
-              <input
-                type="date"
-                name="dueDate"
-                defaultValue={card.dueDate ?? ""}
-                max="9999-12-31"
-              />
-            </label>
-            <button type="submit" disabled={saving}>
-              Save
-            </button>
-          </>
-        )}
-      </SaveForm>
-      <CardLabels card={card} boardLabels={boardLabels} />
-      <CardChecklist card={card} />
-      <DeleteCard
-        id={card.id}
-        onDeleted={() => {
-          // Nothing behind the window can get the keyboard while it is open.
-          close();
-          onDeleted();
-        }}
-      />
+      <div className="card-columns">
+        <div className="card-main">
+          <SaveForm
+            id={formId}
+            save={(form) => updateCard(card.id, form)}
+            onSaved={closeUnlessChanged}
+          >
+            {() => (
+              <label>
+                Description
+                <textarea
+                  name="description"
+                  placeholder="Add more detail"
+                  defaultValue={card.description}
+                  maxLength={maxDescription}
+                  rows={4}
+                />
+              </label>
+            )}
+          </SaveForm>
+          <CardChecklist card={card} />
+        </div>
+        <div className="card-side">
+          <label>
+            Due date
+            <input
+              form={formId}
+              type="date"
+              name="dueDate"
+              defaultValue={card.dueDate ?? ""}
+              max="9999-12-31"
+            />
+          </label>
+          <CardLabels card={card} boardLabels={boardLabels} />
+          <DeleteCard
+            id={card.id}
+            onDeleted={() => {
+              // Nothing behind the window can get the keyboard while it is open.
+              close();
+              onDeleted();
+            }}
+          />
+        </div>
+      </div>
+      <footer className="dialog-footer">
+        <button type="submit" form={formId}>
+          Save
+        </button>
+      </footer>
     </dialog>
   );
 }
