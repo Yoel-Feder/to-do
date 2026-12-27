@@ -204,6 +204,7 @@ export function BoardLists({
           card={openCard}
           boardLabels={labels}
           onClose={() => setOpenId(null)}
+          onDeleted={() => row.current?.focus()}
         />
       )}
     </>

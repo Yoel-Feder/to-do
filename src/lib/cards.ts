@@ -166,6 +166,20 @@ export function updateCard(
 }
 
 /**
+ * Also deletes the card's checklist. Returns the id of the board it was on, or
+ * null if the user has no such card.
+ */
+export function deleteCard(db: Database.Database, userId: string, id: string) {
+  return db
+    .transaction(() => {
+      const boardId = findCardBoard(db, userId, id);
+      if (boardId) db.prepare("delete from card where id = ?").run(id);
+      return boardId;
+    })
+    .immediate();
+}
+
+/**
  * Moves the card to a list on the same board: above the card `beforeId`, or to
  * the bottom if that is null or no longer there. Returns the board's id, or
  * null if the user has no such card and list.

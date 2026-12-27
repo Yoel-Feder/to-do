@@ -49,6 +49,14 @@ export async function updateCard(
   return {};
 }
 
+export async function deleteCard(id: string): Promise<FormState> {
+  const user = await requireUser();
+  const boardId = cards.deleteCard(db, user.id, String(id));
+  if (!boardId) return { error: "This card no longer exists." };
+  revalidatePath(`/boards/${boardId}`);
+  return {};
+}
+
 /** Puts the card above the card `beforeId`, or at the bottom of the list. */
 export async function moveCard(
   id: string,

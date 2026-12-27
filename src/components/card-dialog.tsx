@@ -7,6 +7,7 @@ import type { Card } from "@/lib/cards";
 import type { Label } from "@/lib/labels";
 import { CardChecklist } from "./card-checklist";
 import { CardLabels } from "./card-labels";
+import { DeleteCard } from "./delete-card";
 import { SaveForm } from "./save-form";
 
 /** The window with everything about a card. It is open for as long as it is shown. */
@@ -14,10 +15,12 @@ export function CardDialog({
   card,
   boardLabels,
   onClose,
+  onDeleted,
 }: {
   card: Card;
   boardLabels: Label[];
   onClose: () => void;
+  onDeleted: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState(false);
@@ -126,6 +129,14 @@ export function CardDialog({
       </SaveForm>
       <CardLabels card={card} boardLabels={boardLabels} />
       <CardChecklist card={card} />
+      <DeleteCard
+        id={card.id}
+        onDeleted={() => {
+          // Nothing behind the window can get the keyboard while it is open.
+          close();
+          onDeleted();
+        }}
+      />
     </dialog>
   );
 }
