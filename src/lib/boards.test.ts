@@ -9,7 +9,7 @@ import {
   parseBoardName,
   renameBoard,
 } from "./boards";
-import { addCard, parseCardTitle, renameCard } from "./cards";
+import { addCard, moveCard, parseCardTitle, renameCard } from "./cards";
 import { createAuth } from "./create-auth";
 import { applySchema, changes } from "./schema";
 import { findTemplate, templates } from "./templates";
@@ -159,4 +159,49 @@ test("owners can edit a card, which keeps its place; nobody else can", () => {
   expect(renameCard(db, bob, two.id, "Hijacked")).toBeNull();
   expect(renameCard(db, ada, "nope", "Lost")).toBeNull();
   expect(cardTitles(ada, id)).toEqual([["One", "Changed", "Three"]]);
+});
+
+/** A board of Ada's with cards A, B and C in the first of its two lists. */
+function boardWithCards() {
+  const id = createBoard(db, ada, "Work", ["To do", "Doing"]);
+  const [toDo, doing] = getBoard(db, ada, id)!.lists;
+  for (const title of ["A", "B", "C"]) addCard(db, ada, toDo.id, title);
+  const [a, b, c] = getBoard(db, ada, id)!.lists[0].cards;
+  return { id, toDo, doing, a, b, c };
+}
+
+test("cards move to another list, at the bottom or above a given card", () => {
+  const { id, toDo, doing, a, b, c } = boardWithCards();
+  expect(moveCard(db, ada, a.id, doing.id, null)).toBe(id);
+  expect(cardTitles(ada, id)).toEqual([["B", "C"], ["A"]]);
+  moveCard(db, ada, c.id, doing.id, a.id);
+  expect(cardTitles(ada, id)).toEqual([["B"], ["C", "A"]]);
+  moveCard(db, ada, b.id, doing.id, "gone");
+  expect(cardTitles(ada, id)).toEqual([[], ["C", "A", "B"]]);
+  // New cards still go to the bottom.
+  addCard(db, ada, doing.id, "New");
+  addCard(db, ada, toDo.id, "First");
+  expect(cardTitles(ada, id)).toEqual([["First"], ["C", "A", "B", "New"]]);
+});
+
+test("cards can be reordered within a list", () => {
+  const { id, toDo, a, c } = boardWithCards();
+  moveCard(db, ada, c.id, toDo.id, a.id);
+  expect(cardTitles(ada, id)).toEqual([["C", "A", "B"], []]);
+  moveCard(db, ada, c.id, toDo.id, null);
+  expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
+});
+
+test("cards can't be moved by others, or onto another board", () => {
+  const { id, doing, a } = boardWithCards();
+  const bobs = createBoard(db, bob, "Bob's", ["To do"]);
+  const other = createBoard(db, ada, "Other", ["To do"]);
+  const listOf = (user: string, board: string) =>
+    getBoard(db, user, board)!.lists[0].id;
+  expect(moveCard(db, bob, a.id, doing.id, null)).toBeNull();
+  expect(moveCard(db, bob, a.id, listOf(bob, bobs), null)).toBeNull();
+  expect(moveCard(db, ada, a.id, listOf(bob, bobs), null)).toBeNull();
+  expect(moveCard(db, ada, a.id, listOf(ada, other), null)).toBeNull();
+  expect(moveCard(db, ada, a.id, "nope", null)).toBeNull();
+  expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
 });

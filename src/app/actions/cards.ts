@@ -35,3 +35,22 @@ export async function renameCard(
   revalidatePath(`/boards/${boardId}`);
   return {};
 }
+
+/** Puts the card above the card `beforeId`, or at the bottom of the list. */
+export async function moveCard(
+  id: string,
+  listId: string,
+  beforeId: string | null,
+): Promise<FormState> {
+  const user = await requireUser();
+  const boardId = cards.moveCard(
+    db,
+    user.id,
+    String(id),
+    String(listId),
+    beforeId === null ? null : String(beforeId),
+  );
+  if (!boardId) return { error: "This card or list no longer exists." };
+  revalidatePath(`/boards/${boardId}`);
+  return {};
+}
