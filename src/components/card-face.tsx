@@ -79,9 +79,20 @@ function Assignees({ people, userId }: { people: Assignee[]; userId: string }) {
   return (
     <span className="assignees">
       <span className="hidden">Assigned to {names(ordered)}</span>
-      {ordered.slice(0, maxAvatars).map((person) => (
-        <Avatar key={person.id} name={person.name} isYou={isYou(person)} />
-      ))}
+      {ordered.slice(0, maxAvatars).map((person) =>
+        isYou(person) ? (
+          <span
+            key={person.id}
+            className="you-tag"
+            title={person.name}
+            aria-hidden="true"
+          >
+            You
+          </span>
+        ) : (
+          <Avatar key={person.id} name={person.name} />
+        ),
+      )}
       {rest.length > 0 && (
         <span title={names(rest)} aria-hidden="true">
           +{rest.length}
