@@ -850,6 +850,17 @@ legend {
   font-size: 0.625rem;
 }
 
+/* As tall as the initials next to it. */
+.you-tag {
+  padding: 0 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
 .assigned {
   display: flex;
   flex-wrap: wrap;
