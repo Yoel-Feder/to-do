@@ -57,28 +57,21 @@ export async function deleteCard(id: string): Promise<FormState> {
   return {};
 }
 
-/** Moves the card to another list, where it keeps its place in the order. */
-export async function moveCard(id: string, listId: string): Promise<FormState> {
-  const user = await requireUser();
-  const boardId = cards.moveCard(db, user.id, String(id), String(listId));
-  if (!boardId) return { error: "This card or list no longer exists." };
-  revalidatePath(`/boards/${boardId}`);
-  return {};
-}
-
-/** Puts the card above the card `beforeId`, or at the bottom of its list. */
-export async function reorderCard(
+/** Puts the card above the card `beforeId`, or at the bottom of the list. */
+export async function moveCard(
   id: string,
+  listId: string,
   beforeId: string | null,
 ): Promise<FormState> {
   const user = await requireUser();
-  const boardId = cards.reorderCard(
+  const boardId = cards.moveCard(
     db,
     user.id,
     String(id),
+    String(listId),
     beforeId === null ? null : String(beforeId),
   );
-  if (!boardId) return { error: "This card no longer exists." };
+  if (!boardId) return { error: "This card or list no longer exists." };
   revalidatePath(`/boards/${boardId}`);
   return {};
 }
