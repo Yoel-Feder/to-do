@@ -1,0 +1,117 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { deleteList, renameList } from "@/app/actions/lists";
+import type { List } from "@/lib/boards";
+import { maxListName } from "@/lib/card-options";
+import { SaveForm } from "./save-form";
+
+/** A list's name, with the controls to rename or delete the list. */
+export function ListHeader({
+  list,
+  onDeleted,
+}: {
+  list: List;
+  onDeleted: () => void;
+}) {
+  const [view, setView] = useState<"start" | "editing" | "deleting" | "closed">(
+    "start",
+  );
+  const [error, setError] = useState<string>();
+  const [deleting, startDeleting] = useTransition();
+  const close = () => setView("closed");
+
+  if (view === "editing") {
+    return (
+      <SaveForm
+        className="card-form"
+        save={(form) => renameList(list.id, form)}
+        onSaved={close}
+        onEscape={close}
+      >
+        {(saving) => (
+          <>
+            <input
+              name="name"
+              aria-label="List name"
+              defaultValue={list.name}
+              maxLength={maxListName}
+              autoComplete="off"
+              autoFocus
+              required
+            />
+            <div className="actions">
+              <button type="submit" disabled={saving}>
+                Save
+              </button>
+              <button type="button" className="quiet" onClick={close}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setError(undefined);
+                  setView("deleting");
+                }}
+              >
+                Delete list
+              </button>
+            </div>
+          </>
+        )}
+      </SaveForm>
+    );
+  }
+  if (view === "deleting") {
+    const count = list.cards.length;
+    return (
+      <div className="notice">
+        <h2>Delete “{list.name}”?</h2>
+        <p>
+          {count === 0
+            ? "It has no cards."
+            : `Its ${count === 1 ? "card" : `${count} cards`} will be gone for good.`}
+        </p>
+        <div className="actions">
+          <button type="button" className="quiet" autoFocus onClick={close}>
+            Keep list
+          </button>
+          <button
+            type="button"
+            className="danger"
+            disabled={deleting}
+            onClick={() =>
+              startDeleting(async () => {
+                const result = await deleteList(list.id);
+                if (result.error) setError(result.error);
+                else onDeleted();
+              })
+            }
+          >
+            Delete list
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="list-header">
+      <h2>{list.name}</h2>
+      <button
+        type="button"
+        className="quiet"
+        aria-label={`Edit list ${list.name}`}
+        autoFocus={view === "closed"}
+        onClick={() => setView("editing")}
+      >
+        Edit
+      </button>
+    </div>
+  );
+}

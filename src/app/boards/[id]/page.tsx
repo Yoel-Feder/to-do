@@ -19,11 +19,14 @@ export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
     <main className="page wide">
       <Link href="/">← My boards</Link>
       <BoardHeader id={board.id} name={board.name} />
-      {board.lists.length > 0 ? (
-        <BoardLists lists={board.lists} labels={board.labels} />
-      ) : (
-        <p>This board has no lists yet.</p>
+      {board.lists.length === 0 && (
+        <p>This board has no lists yet. Add your first one below.</p>
       )}
+      <BoardLists
+        boardId={board.id}
+        lists={board.lists}
+        labels={board.labels}
+      />
     </main>
   );
 }

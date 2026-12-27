@@ -33,6 +33,7 @@ import {
   setCardLabel,
   updateLabel,
 } from "./labels";
+import { addList, deleteList, parseListName, renameList } from "./lists";
 import { applySchema, changes } from "./schema";
 import { findTemplate, templates } from "./templates";
 
@@ -393,4 +394,58 @@ test("details move with the card, and go when the board is deleted", () => {
   for (const table of ["card", "label", "cardLabel", "checklistItem"]) {
     expect(countRows(table)).toBe(0);
   }
+});
+
+const listNames = (boardId: string) =>
+  getBoard(db, ada, boardId)?.lists.map((list) => list.name);
+
+test("list names are trimmed, and empty or long ones refused", () => {
+  expect(parseListName("  To do ")).toBe("To do");
+  expect(parseListName("x".repeat(100))).toHaveLength(100);
+  for (const bad of ["", "   ", "x".repeat(101), null, 5]) {
+    expect(parseListName(bad)).toBeNull();
+  }
+});
+
+test("lists can be added to a blank board, and go last", () => {
+  const id = createBoard(db, ada, "Blank", []);
+  for (const name of ["One", "Two", "Three"]) {
+    expect(addList(db, ada, id, name)).toBe(id);
+  }
+  // Also after one in the middle is gone.
+  deleteList(db, ada, getBoard(db, ada, id)!.lists[1].id);
+  addList(db, ada, id, "Four");
+  expect(listNames(id)).toEqual(["One", "Three", "Four"]);
+});
+
+test("a renamed list keeps its place and cards", () => {
+  const { id, toDo } = boardWithCards();
+  expect(renameList(db, ada, toDo.id, "Later")).toBe(id);
+  expect(listNames(id)).toEqual(["Later", "Doing"]);
+  expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
+});
+
+test("deleting a list removes its cards and details, and no others", () => {
+  const { id, toDo, doing, a, b } = boardWithCards();
+  createLabel(db, ada, a.id, "Urgent", "red");
+  addItem(db, ada, a.id, "Item");
+  moveCard(db, ada, b.id, doing.id, null);
+  expect(deleteList(db, ada, toDo.id)).toBe(id);
+  expect(cardTitles(ada, id)).toEqual([["B"]]);
+  expect(countRows("card")).toBe(1);
+  expect(countRows("checklistItem")).toBe(0);
+  expect(countRows("cardLabel")).toBe(0);
+  // The label belongs to the board, so it stays.
+  expect(countRows("label")).toBe(1);
+  expect(deleteList(db, ada, toDo.id)).toBeNull();
+});
+
+test("nobody can change the lists of another user's board", () => {
+  const { id, toDo } = boardWithCards();
+  const before = getBoard(db, ada, id);
+  expect(addList(db, bob, id, "X")).toBeNull();
+  expect(addList(db, ada, "nope", "X")).toBeNull();
+  expect(renameList(db, bob, toDo.id, "X")).toBeNull();
+  expect(deleteList(db, bob, toDo.id)).toBeNull();
+  expect(getBoard(db, ada, id)).toEqual(before);
 });
