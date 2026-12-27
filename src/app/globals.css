@@ -1002,10 +1002,20 @@ dialog::backdrop {
 }
 
 .members-dialog[open],
-.view-dialog[open] {
+.view-details {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+}
+
+.view-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.view-details {
+  overflow-y: auto;
 }
 
 .members-dialog h2:focus-visible {
@@ -1120,8 +1130,8 @@ dialog::backdrop {
   resize: none;
 }
 
-.card-title textarea:hover,
-.card-title textarea:focus {
+.card-title textarea:read-write:hover,
+.card-title textarea:read-write:focus {
   border-color: var(--border);
 }
 
@@ -1131,6 +1141,7 @@ dialog::backdrop {
 
 .card-columns {
   position: relative;
+  flex: 1 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16rem;
@@ -1277,13 +1288,77 @@ dialog::backdrop {
   width: 100%;
 }
 
+/* The two halves of a card's window */
+
+.tabs {
+  flex: none;
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.card-dialog > .tabs {
+  margin: 0 1.25rem 0.5rem;
+}
+
+.tabs button {
+  /* Covers the line below the tabs. */
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.tabs button:hover {
+  background: var(--hover);
+}
+
+.tabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* On top of each other, so the window keeps its size when they switch. */
+.panels {
+  flex: 1 1 auto;
+  min-height: min(20rem, 50dvh);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.panel {
+  grid-area: 1 / 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel.not-shown {
+  visibility: hidden;
+}
+
 /* Comments, as a chat */
+
+.comments {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.card-dialog .comments {
+  padding: 0.5rem 1.25rem 1.25rem;
+}
 
 /* Laid out from the bottom, which keeps the newest comment in view. */
 .chat {
+  /* Takes the room there is, however many comments it has. */
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column-reverse;
-  max-height: 22rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

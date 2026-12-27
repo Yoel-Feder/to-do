@@ -25,26 +25,19 @@ export function CardComments({
   role: Role;
 }) {
   const { comments } = card;
-  const heading = useRef<HTMLHeadingElement>(null);
   const chat = useRef<HTMLDivElement>(null);
 
   return (
-    <section aria-labelledby="comments-title">
-      <h3 id="comments-title" ref={heading} tabIndex={-1}>
-        Comments
-        {comments.length > 0 && (
-          <span className="muted"> {comments.length}</span>
-        )}
-      </h3>
-      {comments.length > 0 && (
-        // Can be focused, so that the keyboard can scroll it.
-        <div
-          ref={chat}
-          className="chat"
-          role="group"
-          aria-labelledby="comments-title"
-          tabIndex={0}
-        >
+    <div className="comments">
+      {/* Can be focused, so that the keyboard can scroll it. */}
+      <div
+        ref={chat}
+        className="chat"
+        role="group"
+        aria-label="Comments"
+        tabIndex={0}
+      >
+        {comments.length > 0 ? (
           <ol>
             {comments.map((comment) => (
               <Message
@@ -52,12 +45,14 @@ export function CardComments({
                 comment={comment}
                 isYours={comment.authorId === userId}
                 role={role}
-                onDeleted={() => heading.current?.focus()}
+                onDeleted={() => chat.current?.focus()}
               />
             ))}
           </ol>
-        </div>
-      )}
+        ) : (
+          <p className="muted">No comments yet.</p>
+        )}
+      </div>
       {role !== "viewer" && (
         <SaveForm
           className="comment-form"
@@ -86,7 +81,7 @@ export function CardComments({
           )}
         </SaveForm>
       )}
-    </section>
+    </div>
   );
 }
 

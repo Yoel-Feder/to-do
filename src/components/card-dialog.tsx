@@ -11,6 +11,7 @@ import { CardChecklist } from "./card-checklist";
 import { CardComments } from "./card-comments";
 import { CardLabels } from "./card-labels";
 import { CardMembers } from "./card-members";
+import { CardTabs, type CardTab } from "./card-tabs";
 import { DeleteCard } from "./delete-card";
 import { Icon } from "./icon";
 import { SaveForm } from "./save-form";
@@ -38,7 +39,9 @@ export function CardDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   // The title, due date and Save button are outside the form, but belong to it.
   const formId = useId();
-  const [asking, setAsking] = useState(false);
+  const [tab, setTab] = useState<CardTab>("details");
+  /** The question to ask before closing, if any. */
+  const [asking, setAsking] = useState<string>();
 
   useEffect(() => {
     if (dialog.current?.open) return;
@@ -50,10 +53,20 @@ export function CardDialog({
   // Closing the dialog itself also puts the keyboard back on the card.
   const close = () => dialog.current?.close();
   const closeUnlessChanged = (saved?: HTMLFormElement) => {
-    if (dialog.current && hasUnsavedText(dialog.current, saved)) {
-      setAsking(true);
-    } else {
+    const unsaved = dialog.current ? findUnsaved(dialog.current, saved) : [];
+    const comments = unsaved.filter((field) => field.closest(".comments"));
+    if (unsaved.length === 0) {
       close();
+    } else if (comments.length === 0) {
+      setAsking("You have changes that aren’t saved.");
+      setTab("details");
+    } else if (comments.length === unsaved.length) {
+      setAsking("You have a comment that isn’t posted.");
+      setTab("comments");
+    } else {
+      setAsking(
+        "You have changes that aren’t saved, and a comment that isn’t posted.",
+      );
     }
   };
 
@@ -85,12 +98,14 @@ export function CardDialog({
             maxLength={maxCardTitle}
             rows={1}
             autoComplete="off"
+            // Its Save button is on the other tab.
+            readOnly={tab !== "details"}
             required
             // A title is one line of text, however many lines it takes to show.
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
+              if (tab === "details") event.currentTarget.form?.requestSubmit();
             }}
             onInput={(event) => {
               const field = event.currentTarget;
@@ -116,9 +131,9 @@ export function CardDialog({
           aria-labelledby="unsaved-title"
           className="notice"
         >
-          <p id="unsaved-title">You have changes that aren’t saved.</p>
+          <p id="unsaved-title">{asking}</p>
           <div className="actions">
-            <button type="button" autoFocus onClick={() => setAsking(false)}>
+            <button type="button" autoFocus onClick={() => setAsking(undefined)}>
               Keep editing
             </button>
             <button type="button" className="quiet" onClick={close}>
@@ -127,71 +142,80 @@ export function CardDialog({
           </div>
         </div>
       )}
-      <div className="card-columns">
-        <div className="card-main">
-          <SaveForm
-            id={formId}
-            save={(form) => updateCard(card.id, form)}
-            onSaved={closeUnlessChanged}
-          >
-            {() => (
-              <label>
-                Description
-                <textarea
-                  name="description"
-                  placeholder="Add more detail"
-                  defaultValue={card.description}
-                  maxLength={maxDescription}
-                  rows={4}
+      <CardTabs
+        shown={tab}
+        onShow={setTab}
+        commentCount={card.comments.length}
+        details={
+          <>
+            <div className="card-columns">
+              <div className="card-main">
+                <SaveForm
+                  id={formId}
+                  save={(form) => updateCard(card.id, form)}
+                  onSaved={closeUnlessChanged}
+                >
+                  {() => (
+                    <label>
+                      Description
+                      <textarea
+                        name="description"
+                        placeholder="Add more detail"
+                        defaultValue={card.description}
+                        maxLength={maxDescription}
+                        rows={4}
+                      />
+                    </label>
+                  )}
+                </SaveForm>
+                <CardChecklist card={card} />
+              </div>
+              <div className="card-side">
+                <label>
+                  Due date
+                  <input
+                    form={formId}
+                    type="date"
+                    name="dueDate"
+                    defaultValue={card.dueDate ?? ""}
+                    max="9999-12-31"
+                  />
+                </label>
+                <CardMembers card={card} userId={userId} members={members} />
+                <CardLabels card={card} boardLabels={boardLabels} />
+                <DeleteCard
+                  id={card.id}
+                  onDeleted={() => {
+                    // Nothing behind the window can get the keyboard while it is open.
+                    close();
+                    onDeleted();
+                  }}
                 />
-              </label>
-            )}
-          </SaveForm>
-          <CardChecklist card={card} />
-          <CardComments card={card} userId={userId} role={role} />
-        </div>
-        <div className="card-side">
-          <label>
-            Due date
-            <input
-              form={formId}
-              type="date"
-              name="dueDate"
-              defaultValue={card.dueDate ?? ""}
-              max="9999-12-31"
-            />
-          </label>
-          <CardMembers card={card} userId={userId} members={members} />
-          <CardLabels card={card} boardLabels={boardLabels} />
-          <DeleteCard
-            id={card.id}
-            onDeleted={() => {
-              // Nothing behind the window can get the keyboard while it is open.
-              close();
-              onDeleted();
-            }}
-          />
-        </div>
-      </div>
-      <footer className="dialog-footer">
-        <button type="submit" form={formId}>
-          Save
-        </button>
-      </footer>
+              </div>
+            </div>
+            <footer className="dialog-footer">
+              <button type="submit" form={formId}>
+                Save
+              </button>
+            </footer>
+          </>
+        }
+        comments={<CardComments card={card} userId={userId} role={role} />}
+      />
     </dialog>
   );
 }
 
-/** Ignores the form that has just been saved, if any. */
-function hasUnsavedText(dialog: HTMLElement, saved?: HTMLFormElement) {
+/** The fields with unsaved text. Ignores the form just saved, if any. */
+function findUnsaved(dialog: HTMLElement, saved?: HTMLFormElement) {
   const fields = dialog.querySelectorAll<
     HTMLInputElement | HTMLTextAreaElement
   >("input:not([type=checkbox], [type=radio]), textarea");
   const colors = dialog.querySelectorAll<HTMLInputElement>("[type=radio]");
-  return (
-    [...fields].some(
+  return [
+    ...[...fields].filter(
       (field) => field.form !== saved && field.value !== field.defaultValue,
-    ) ||
-    [...colors].some((color) => color.checked !== color.defaultChecked)
-  );
+    ),
+    ...[...colors].filter((color) => color.checked !== color.defaultChecked),
+  ];
 }
