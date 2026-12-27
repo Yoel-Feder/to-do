@@ -57,6 +57,9 @@ export const changes = [
      from card join list on list.id = card.listId
    ) as ranked
    where ranked.id = card.id;`,
+  // Cards moved before places were shared had already lost theirs. Put every
+  // card back in the order it was added, which SQLite's rowid still tells.
+  `update card set position = rowid;`,
 ];
 
 export function applySchema(database: Database.Database) {
