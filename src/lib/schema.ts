@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 
 // Schema changes in order. Never edit one that has been released: add another.
 // The login tables are managed by Better Auth, see src/instrumentation.ts.
-const changes = [
+export const changes = [
   `create table board (
      id text primary key,
      userId text not null references user(id) on delete cascade,
@@ -17,6 +17,13 @@ const changes = [
      position integer not null
    );
    create index list_boardId on list(boardId);`,
+  `create table card (
+     id text primary key,
+     listId text not null references list(id) on delete cascade,
+     title text not null,
+     position integer not null
+   );
+   create index card_listId on card(listId);`,
 ];
 
 export function applySchema(database: Database.Database) {
