@@ -1,9 +1,10 @@
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 
-/** An open connection of someone looking at a board. */
+/** An open connection of a page, for its board or for its bell. */
 export type Listener = {
-  boardId: string;
+  /** Null for the bell, which can change along with any board. */
+  boardId: string | null;
   send: (version: string) => void;
   /** Ends it if they may no longer listen, and returns whether it did. */
   cutOffIfRefused: () => boolean;
@@ -23,7 +24,14 @@ export class LiveBoards {
   /** Call this after every saved change to a board, or to who is on it. */
   changed(boardId: string) {
     this.counts.set(boardId, (this.counts.get(boardId) ?? 0) + 1);
-    this.tell((listener) => listener.boardId === boardId);
+    this.tell(
+      (listener) => listener.boardId === boardId || listener.boardId === null,
+    );
+  }
+
+  /** Call this when only notifications changed. */
+  notified() {
+    this.tell((listener) => listener.boardId === null);
   }
 
   /** Cuts off everyone who may no longer listen, on any board. */
@@ -48,7 +56,8 @@ export class LiveBoards {
   private tell(isMeant: (listener: Listener) => boolean) {
     for (const listener of [...this.listeners].filter(isMeant)) {
       if (listener.cutOffIfRefused()) continue;
-      listener.send(this.version(listener.boardId));
+      // The bell works out its own version.
+      listener.send(this.version(listener.boardId ?? ""));
     }
   }
 }

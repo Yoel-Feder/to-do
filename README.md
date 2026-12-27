@@ -27,6 +27,12 @@ Next.js and, beside it, a WebSocket for every open board. The server only sends
 checks of who may see it. This needs one server that keeps running, so hosts
 that run each request on its own, such as Vercel, won't do.
 
+## Notifications
+
+The bell counts what you haven't read: invitations and their answers, cards you
+are assigned to and comments on them, and changes to your role. They show up at
+once, over the same kind of live connection.
+
 ## Check it
 
 ```

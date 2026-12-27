@@ -150,6 +150,29 @@ test("nobody can listen without being logged in", async () => {
   for (const { told } of pages) expect(told).toEqual([]);
 });
 
+test("the bell is told on any page, and only about its own user", async () => {
+  const bell = (cookie: string) => {
+    const socket = new WebSocket(`ws://${host}/api/live?bell=1`, {
+      headers: { origin: `http://${host}`, cookie },
+    });
+    sockets.push(socket);
+    const page = { told: [] as string[], code: 0 };
+    socket.on("message", (data) => page.told.push(String(data)));
+    socket.on("close", (code) => (page.code = code));
+    return page;
+  };
+  const [mine, others, nobody] = [stranger.cookie, member.cookie, ""].map(bell);
+  await until(() => expect(nobody.code).toBe(cutOff.loggedOut));
+  await until(() => expect(mine.told).toHaveLength(1));
+  await until(() => expect(others.told).toHaveLength(1));
+  invite(db, owner.id, board, "sam@example.com", "viewer");
+  live.changed(board);
+  await until(() => expect(mine.told).toHaveLength(2));
+  await until(() => expect(others.told).toHaveLength(2));
+  expect(mine.told[1]).not.toBe(mine.told[0]);
+  expect(others.told[1]).toBe(others.told[0]);
+});
+
 test("other websites can't listen", async () => {
   const pages = [
     open(owner.cookie, board, { origin: "https://evil.example" }),

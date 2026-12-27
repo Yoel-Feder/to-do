@@ -6,6 +6,7 @@ import { findRole } from "./access";
 import type { createAuth } from "./create-auth";
 import type { LiveBoards, Listener } from "./live";
 import { beatMs, cutOff } from "./live-messages";
+import { bellVersion } from "./notifications";
 
 /** Returns the function that answers browsers asking for a live connection. */
 export function createLiveServer(
@@ -47,15 +48,17 @@ export function createLiveServer(
       // There is no way to send the browser a new cookie here.
       query: { disableCookieCache: true, disableRefresh: true },
     });
-    const boardId =
-      new URL(request.url ?? "", "http://localhost").searchParams.get(
-        "board",
-      ) ?? "";
+    const { searchParams } = new URL(request.url ?? "", "http://localhost");
+    const boardId = searchParams.has("bell")
+      ? null
+      : (searchParams.get("board") ?? "");
     const refusal = () => {
       const isLoggedIn =
         session && findSession.get(session.session.id, new Date().toISOString());
       if (!isLoggedIn) return cutOff.loggedOut;
-      if (!findRole(db, session.user.id, boardId)) return cutOff.notOnBoard;
+      if (boardId !== null && !findRole(db, session.user.id, boardId)) {
+        return cutOff.notOnBoard;
+      }
       return null;
     };
 
@@ -65,7 +68,12 @@ export function createLiveServer(
       webSocket.on("error", () => webSocket.terminate());
       const listener: Listener = {
         boardId,
-        send: (version) => webSocket.send(version),
+        send: (version) =>
+          webSocket.send(
+            boardId === null && session
+              ? bellVersion(db, session.user.id)
+              : version,
+          ),
         cutOffIfRefused: () => {
           const code = refusal();
           if (code === null) return false;

@@ -331,7 +331,7 @@ test("deleting a board removes everything about its people", () => {
 
 test("boards from before there were members keep working, and can be shared", () => {
   db.exec(
-    "drop table comment; drop table cardMember; drop table invitation; drop table boardMember;",
+    "drop table notification; drop table comment; drop table cardMember; drop table invitation; drop table boardMember;",
   );
   db.pragma("user_version = 5");
   applySchema(db);

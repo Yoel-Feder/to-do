@@ -958,6 +958,77 @@ legend {
   color: var(--error);
 }
 
+/* The bell, and what it opens */
+
+.bell {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  background: var(--error);
+  color: var(--on-error);
+  border-radius: 0.5625rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+}
+
+.notifications {
+  right: 1rem;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: min(32rem, calc(100dvh - 5rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.notifications header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: var(--control);
+  padding-inline-start: 0.75rem;
+}
+
+.notifications header button {
+  width: auto;
+  font-size: 0.875rem;
+}
+
+.notifications > p {
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.notifications ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.notifications a {
+  display: grid;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 0.25rem solid transparent;
+  font-size: 0.9375rem;
+}
+
+.notifications a:hover {
+  background: var(--hover);
+}
+
+.notifications a.unread {
+  border-color: var(--accent);
+  background: var(--soft-accent);
+}
+
 /* Windows */
 
 dialog {

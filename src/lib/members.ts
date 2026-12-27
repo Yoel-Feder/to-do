@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { changeBoard, findRole, Refused } from "./access";
+import { forgetBoard, forgetInvitation, notify } from "./notifications";
 import type { MemberRole, Role } from "./roles";
 
 /** `email` is only there for the board's owner. */
@@ -106,6 +107,7 @@ export function invite(
     if (changes === 0) {
       throw new Refused(`${person.name} is already invited.`);
     }
+    notify(db, person.id, userId, boardId, "invited");
   });
 }
 
@@ -140,6 +142,16 @@ export function answerInvitation(
           "insert into boardMember (boardId, userId, role) values (?, ?, ?)",
         ).run(boardId, userId, role);
       }
+      const board = db
+        .prepare("select userId as ownerId from board where id = ?")
+        .get(boardId) as { ownerId: string };
+      notify(
+        db,
+        board.ownerId,
+        userId,
+        boardId,
+        accept ? "accepted" : "declined",
+      );
       return boardId;
     })
     .immediate();
@@ -156,6 +168,7 @@ function takeInvitation(
       "delete from invitation where boardId = ? and userId = ? returning role",
     )
     .get(boardId, userId) as { role: MemberRole } | undefined;
+  if (invitation) forgetInvitation(db, userId, boardId);
   return invitation?.role ?? null;
 }
 
@@ -167,10 +180,13 @@ export function setMemberRole(
   role: MemberRole,
 ) {
   return changeBoard(db, userId, "owner", () => boardId, () => {
-    const { changes } = db
-      .prepare("update boardMember set role = ? where boardId = ? and userId = ?")
-      .run(role, boardId, memberId);
-    return changes > 0;
+    const before = findRole(db, memberId, boardId);
+    if (!before || before === "owner") return false;
+    if (before === role) return;
+    db.prepare(
+      "update boardMember set role = ? where boardId = ? and userId = ?",
+    ).run(role, boardId, memberId);
+    notify(db, memberId, userId, boardId, "role", { role });
   });
 }
 
@@ -185,7 +201,10 @@ export function removeMember(
     userId,
     "owner",
     () => boardId,
-    () => deleteMember(db, boardId, memberId),
+    () => {
+      if (!deleteMember(db, boardId, memberId)) return false;
+      notify(db, memberId, userId, boardId, "removed");
+    },
   );
 }
 
@@ -200,7 +219,10 @@ export function leaveBoard(
     .immediate();
 }
 
-/** Also takes them off the board's cards. Call it inside a transaction. */
+/**
+ * Also takes them off the board's cards, and deletes what they were told about
+ * the board. Call it inside a transaction.
+ */
 function deleteMember(
   db: Database.Database,
   boardId: string,
@@ -216,5 +238,6 @@ function deleteMember(
        where boardId = ?
      )`,
   ).run(memberId, boardId);
+  forgetBoard(db, memberId, boardId);
   return true;
 }
