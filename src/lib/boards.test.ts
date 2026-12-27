@@ -11,6 +11,7 @@ import {
 } from "./boards";
 import {
   addCard,
+  deleteCard,
   moveCard,
   parseCardTitle,
   parseDescription,
@@ -448,4 +449,25 @@ test("nobody can change the lists of another user's board", () => {
   expect(renameList(db, bob, toDo.id, "X")).toBeNull();
   expect(deleteList(db, bob, toDo.id)).toBeNull();
   expect(getBoard(db, ada, id)).toEqual(before);
+});
+
+test("owners can delete a card with its details; nobody else can", () => {
+  const { id, toDo, a, b } = boardWithCards();
+  createLabel(db, ada, b.id, "Urgent", "red");
+  for (const card of [a, b]) addItem(db, ada, card.id, "Item");
+  expect(deleteCard(db, bob, b.id)).toBeNull();
+  expect(cardTitles(ada, id)).toEqual([["A", "B", "C"], []]);
+
+  expect(deleteCard(db, ada, b.id)).toBe(id);
+  expect(deleteCard(db, ada, b.id)).toBeNull();
+  expect(cardTitles(ada, id)).toEqual([["A", "C"], []]);
+  expect(countRows("checklistItem")).toBe(1);
+  expect(countRows("cardLabel")).toBe(0);
+  // The label belongs to the board, so it stays.
+  expect(countRows("label")).toBe(1);
+
+  // The gap it leaves doesn't upset the order.
+  addCard(db, ada, toDo.id, "New");
+  moveCard(db, ada, a.id, toDo.id, null);
+  expect(cardTitles(ada, id)).toEqual([["C", "New", "A"], []]);
 });
