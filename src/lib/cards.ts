@@ -49,3 +49,23 @@ export function addCard(
     })
     .immediate();
 }
+
+/** Returns the id of the card's board, or null if the user has no such card. */
+export function renameCard(
+  db: Database.Database,
+  userId: string,
+  id: string,
+  title: string,
+) {
+  const card = db
+    .prepare(
+      `update card set title = ?
+       where id = ? and listId in (
+         select list.id from list join board on board.id = list.boardId
+         where board.userId = ?
+       )
+       returning (select boardId from list where list.id = card.listId) as boardId`,
+    )
+    .get(title, id, userId) as { boardId: string } | undefined;
+  return card?.boardId ?? null;
+}

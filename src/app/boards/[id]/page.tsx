@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddCard } from "@/components/add-card";
 import { BoardHeader } from "@/components/board-header";
+import { CardItem } from "@/components/card-item";
 import { requireUser } from "@/lib/auth";
 import { getBoard } from "@/lib/boards";
 import { db } from "@/lib/db";
@@ -27,7 +28,7 @@ export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
               {list.cards.length > 0 && (
                 <ul className="cards" aria-label={`Cards in ${list.name}`}>
                   {list.cards.map((card) => (
-                    <li key={card.id}>{card.title}</li>
+                    <CardItem key={card.id} card={card} />
                   ))}
                 </ul>
               )}

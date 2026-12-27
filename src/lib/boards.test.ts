@@ -9,7 +9,7 @@ import {
   parseBoardName,
   renameBoard,
 } from "./boards";
-import { addCard, parseCardTitle } from "./cards";
+import { addCard, parseCardTitle, renameCard } from "./cards";
 import { createAuth } from "./create-auth";
 import { applySchema, changes } from "./schema";
 import { findTemplate, templates } from "./templates";
@@ -148,4 +148,15 @@ test("upgrading from version 1 keeps accounts and boards, and allows cards", () 
   expect(board.lists.map(({ id, name }) => ({ id, name }))).toEqual(lists);
   addCard(db, ada, board.lists[0].id, "New");
   expect(cardTitles(ada, id)).toEqual([["New"], []]);
+});
+
+test("owners can edit a card, which keeps its place; nobody else can", () => {
+  const id = createBoard(db, ada, "Work", ["To do"]);
+  const [list] = getBoard(db, ada, id)!.lists;
+  for (const title of ["One", "Two", "Three"]) addCard(db, ada, list.id, title);
+  const two = getBoard(db, ada, id)!.lists[0].cards[1];
+  expect(renameCard(db, ada, two.id, "Changed")).toBe(id);
+  expect(renameCard(db, bob, two.id, "Hijacked")).toBeNull();
+  expect(renameCard(db, ada, "nope", "Lost")).toBeNull();
+  expect(cardTitles(ada, id)).toEqual([["One", "Changed", "Three"]]);
 });
