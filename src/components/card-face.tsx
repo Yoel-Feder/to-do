@@ -14,7 +14,7 @@ export function CardFace({ card, userId }: { card: Card; userId: string }) {
   const { title, description, dueDate, labels, checklist, assignees, comments } =
     card;
   const today = useToday();
-  const isOverdue = !!dueDate && !!today && dueDate < today;
+  const isOverdue = !!dueDate && !!today && dueDate <= today;
   const hasSummary =
     dueDate ||
     description ||
