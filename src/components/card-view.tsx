@@ -2,20 +2,23 @@
 
 import { useEffect, useRef } from "react";
 import type { Card } from "@/lib/cards";
+import { Avatar } from "./avatar";
 import { formatDay } from "./card-face";
 import { Icon } from "./icon";
 
 /** The window about a card for people who can only view the board. */
 export function CardView({
   card,
+  userId,
   listName,
   onClose,
 }: {
   card: Card;
+  userId: string;
   listName: string;
   onClose: () => void;
 }) {
-  const { title, description, dueDate, labels, checklist } = card;
+  const { title, description, dueDate, labels, checklist, assignees } = card;
   const dialog = useRef<HTMLDialogElement>(null);
   const done = checklist.filter((item) => item.done).length;
 
@@ -44,6 +47,22 @@ export function CardView({
           <Icon name="close" />
         </button>
       </header>
+      {assignees.length > 0 && (
+        <section>
+          <h3>Members</h3>
+          <ul className="assigned">
+            {assignees.map(({ id, name }) => (
+              <li key={id} className="assignee">
+                <Avatar name={name} isYou={id === userId} />
+                <span>
+                  {name}
+                  {id === userId && <span className="muted"> (you)</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {labels.length > 0 && (
         <section>
           <h3>Labels</h3>

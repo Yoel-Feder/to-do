@@ -424,6 +424,11 @@ a {
   font-weight: 700;
 }
 
+.avatar.you {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .page {
   width: 100%;
   max-width: 64rem;
@@ -826,6 +831,31 @@ legend {
   background: var(--soft-error);
   color: var(--error);
   border-radius: 0.25rem;
+}
+
+.summary > .assignees {
+  margin-inline-start: auto;
+}
+
+.assignee {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.assignees .avatar,
+.assignee .avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.625rem;
+}
+
+.assigned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0;
+  list-style: none;
 }
 
 .label {

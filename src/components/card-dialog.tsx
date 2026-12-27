@@ -5,8 +5,10 @@ import { updateCard } from "@/app/actions/cards";
 import { maxCardTitle, maxDescription } from "@/lib/card-options";
 import type { Card } from "@/lib/cards";
 import type { Label } from "@/lib/labels";
+import type { Member } from "@/lib/members";
 import { CardChecklist } from "./card-checklist";
 import { CardLabels } from "./card-labels";
+import { CardMembers } from "./card-members";
 import { DeleteCard } from "./delete-card";
 import { Icon } from "./icon";
 import { SaveForm } from "./save-form";
@@ -14,14 +16,18 @@ import { SaveForm } from "./save-form";
 /** The window with everything about a card. It is open for as long as it is shown. */
 export function CardDialog({
   card,
+  userId,
   listName,
   boardLabels,
+  members,
   onClose,
   onDeleted,
 }: {
   card: Card;
+  userId: string;
   listName: string;
   boardLabels: Label[];
+  members: Member[];
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -150,6 +156,7 @@ export function CardDialog({
               max="9999-12-31"
             />
           </label>
+          <CardMembers card={card} userId={userId} members={members} />
           <CardLabels card={card} boardLabels={boardLabels} />
           <DeleteCard
             id={card.id}

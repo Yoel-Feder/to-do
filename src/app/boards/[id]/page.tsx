@@ -41,8 +41,10 @@ export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
         )}
         <BoardLists
           boardId={board.id}
+          userId={user.id}
           lists={board.lists}
           labels={board.labels}
+          members={people.members}
           canEdit={canEdit}
         />
       </main>

@@ -195,9 +195,12 @@ export function leaveBoard(
   userId: string,
   boardId: string,
 ) {
-  return deleteMember(db, boardId, userId) ? boardId : null;
+  return db
+    .transaction(() => (deleteMember(db, boardId, userId) ? boardId : null))
+    .immediate();
 }
 
+/** Also takes them off the board's cards. Call it inside a transaction. */
 function deleteMember(
   db: Database.Database,
   boardId: string,
@@ -206,5 +209,12 @@ function deleteMember(
   const { changes } = db
     .prepare("delete from boardMember where boardId = ? and userId = ?")
     .run(boardId, memberId);
-  return changes > 0;
+  if (changes === 0) return false;
+  db.prepare(
+    `delete from cardMember where userId = ? and cardId in (
+       select card.id from card join list on list.id = card.listId
+       where boardId = ?
+     )`,
+  ).run(memberId, boardId);
+  return true;
 }

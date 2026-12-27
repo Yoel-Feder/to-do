@@ -1,7 +1,11 @@
 /** A circle with someone's initials. Whatever it is next to says their name. */
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, isYou }: { name: string; isYou?: boolean }) {
   return (
-    <span className="avatar" title={name} aria-hidden="true">
+    <span
+      className={isYou ? "avatar you" : "avatar"}
+      title={isYou ? `${name} (you)` : name}
+      aria-hidden="true"
+    >
       {initials(name)}
     </span>
   );

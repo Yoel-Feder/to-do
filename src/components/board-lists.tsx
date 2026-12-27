@@ -26,6 +26,7 @@ import { startTransition, useOptimistic, useRef, useState } from "react";
 import { moveCard } from "@/app/actions/cards";
 import type { List } from "@/lib/boards";
 import type { Label } from "@/lib/labels";
+import type { Member } from "@/lib/members";
 import { AddCard } from "./add-card";
 import { AddList } from "./add-list";
 import { CardDialog } from "./card-dialog";
@@ -40,13 +41,17 @@ import { ListHeader } from "./list-header";
  */
 export function BoardLists({
   boardId,
+  userId,
   lists,
   labels,
+  members,
   canEdit,
 }: {
   boardId: string;
+  userId: string;
   lists: List[];
   labels: Label[];
+  members: Member[];
   canEdit: boolean;
 }) {
   const row = useRef<HTMLUListElement>(null);
@@ -195,6 +200,7 @@ export function BoardLists({
             <ListColumn
               key={list.id}
               list={list}
+              userId={userId}
               canEdit={canEdit}
               onOpen={setOpenId}
               onDeleted={() => row.current?.focus()}
@@ -209,7 +215,7 @@ export function BoardLists({
         <DragOverlay>
           {card && (
             <div className="card-face dragging">
-              <CardFace card={card} />
+              <CardFace card={card} userId={userId} />
             </div>
           )}
         </DragOverlay>
@@ -218,6 +224,7 @@ export function BoardLists({
         <CardView
           key={openCard.id}
           card={openCard}
+          userId={userId}
           listName={findList(openId)?.name ?? ""}
           onClose={() => setOpenId(null)}
         />
@@ -226,8 +233,10 @@ export function BoardLists({
         <CardDialog
           key={openCard.id}
           card={openCard}
+          userId={userId}
           listName={findList(openId)?.name ?? ""}
           boardLabels={labels}
+          members={members}
           onClose={() => setOpenId(null)}
           onDeleted={() => row.current?.focus()}
         />
@@ -238,11 +247,13 @@ export function BoardLists({
 
 function ListColumn({
   list,
+  userId,
   canEdit,
   onOpen,
   onDeleted,
 }: {
   list: List;
+  userId: string;
   canEdit: boolean;
   onOpen: (cardId: string) => void;
   onDeleted: () => void;
@@ -263,6 +274,7 @@ function ListColumn({
               <CardItem
                 key={card.id}
                 card={card}
+                userId={userId}
                 canEdit={canEdit}
                 onOpen={onOpen}
               />

@@ -75,6 +75,14 @@ export const changes = [
      primary key (boardId, userId)
    );
    create index invitation_userId on invitation(userId);`,
+  // Who is assigned to a card. The owner can be too, and isn't in boardMember,
+  // so taking someone off the board has to delete these itself.
+  `create table cardMember (
+     cardId text not null references card(id) on delete cascade,
+     userId text not null references user(id) on delete cascade,
+     primary key (cardId, userId)
+   );
+   create index cardMember_userId on cardMember(userId);`,
 ];
 
 export function applySchema(database: Database.Database) {
