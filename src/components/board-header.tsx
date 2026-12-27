@@ -1,11 +1,14 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
+import Link from "next/link";
 import {
   deleteBoard,
   renameBoard,
   type FormState,
 } from "@/app/actions/boards";
+import { boardColor } from "@/lib/board-color";
+import { Menu } from "./menu";
 
 export function BoardHeader({ id, name }: { id: string; name: string }) {
   const [editing, setEditing] = useState(false);
@@ -21,7 +24,7 @@ export function BoardHeader({ id, name }: { id: string; name: string }) {
   const [, remove, removing] = useActionState(() => deleteBoard(id), undefined);
 
   return (
-    <header className="bar">
+    <header className="board-header" data-board-color={boardColor(id)}>
       {editing ? (
         <form action={rename} className="rename">
           <input
@@ -51,23 +54,25 @@ export function BoardHeader({ id, name }: { id: string; name: string }) {
         </form>
       ) : (
         <>
-          <h1>{name}</h1>
-          <div className="actions">
+          <div className="board-name">
+            <Link href="/">My boards</Link>
+            <h1>{name}</h1>
+          </div>
+          <Menu label="Board menu">
             <button
               type="button"
-              className="quiet"
               onClick={() => setEditing(true)}
             >
-              Rename
+              Rename board
             </button>
             <button
               type="button"
-              className="quiet"
+              className="risky"
               onClick={() => dialog.current?.showModal()}
             >
-              Delete
+              Delete board
             </button>
-          </div>
+          </Menu>
         </>
       )}
       <dialog ref={dialog} aria-labelledby="delete-title">

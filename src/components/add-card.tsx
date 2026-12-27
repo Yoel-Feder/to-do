@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { addCard } from "@/app/actions/cards";
+import { Icon } from "./icon";
 import { CardForm } from "./card-form";
 
 export function AddCard({
@@ -24,13 +25,13 @@ export function AddCard({
   return (
     <button
       type="button"
-      className="quiet"
+      className="add"
       aria-label={`Add a card to ${listName}`}
       // Closing the form puts the keyboard back here, but loading the page doesn't.
       autoFocus={view === "closed"}
       onClick={() => setView("open")}
     >
-      + Add a card
+      <Icon name="plus" /> Add a card
     </button>
   );
 }

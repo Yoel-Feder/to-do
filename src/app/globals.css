@@ -1,47 +1,66 @@
+/* The look: a green accent on calm greys, soft edges, one filled button at a time. */
 :root {
   color-scheme: light dark;
-  --background: light-dark(#f4f6f5, #121615);
+  --background: light-dark(#f5f7f6, #101413);
   --surface: light-dark(#ffffff, #1b211f);
+  --column: light-dark(#e9edeb, #161b1a);
   --text: light-dark(#17201d, #e8eeeb);
-  --muted: light-dark(#596560, #9aa8a2);
+  --muted: light-dark(#53605a, #9fada7);
+  /* Around things you can type in, which must stand out. */
   --border: light-dark(#84918b, #64716b);
+  /* Around everything else. */
+  --line: light-dark(#dbe1de, #2c3532);
+  --hover: light-dark(rgb(23 32 29 / 0.07), rgb(232 238 235 / 0.1));
   --accent: light-dark(#17664c, #7bd3b0);
   --on-accent: light-dark(#ffffff, #0e2119);
+  --soft-accent: light-dark(#dff1ea, #1f3d32);
+  --panel: light-dark(#17664c, #123a2d);
   --error: light-dark(#b3261e, #ffb4ab);
   --on-error: light-dark(#ffffff, #3b0907);
+  --soft-error: light-dark(#fde7e4, #4a1a16);
+  --shadow: 0 1px 2px light-dark(rgb(23 32 29 / 0.12), rgb(0 0 0 / 0.4));
+  --shadow-large: 0 0.75rem 2.5rem rgb(0 0 0 / 0.25);
+  --control: 2.25rem;
+}
+
+/* Fingers need bigger buttons than a mouse does. */
+@media (pointer: coarse) {
+  :root {
+    --control: 2.75rem;
+  }
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 1rem;
   background: var(--background);
   color: var(--text);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
 
-.card {
-  margin: auto;
-  width: 100%;
-  max-width: 24rem;
-  display: grid;
-  gap: 1.25rem;
-  padding: 2rem;
-  background: var(--surface);
-  border-radius: 0.75rem;
-  overflow-wrap: anywhere;
-}
-
 h1 {
   font-size: 1.5rem;
   line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+h2,
+h3 {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 0.875rem;
 }
 
 form,
@@ -52,14 +71,15 @@ label {
 
 label {
   gap: 0.375rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 input,
 textarea,
 button {
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
+  min-height: var(--control);
+  padding: 0.375rem 0.75rem;
   border-radius: 0.5rem;
   font: inherit;
 }
@@ -67,21 +87,83 @@ button {
 input,
 textarea {
   border: 1px solid var(--border);
-  background: transparent;
+  background: var(--surface);
   color: inherit;
+  /* Smaller than this, iPhones zoom in on what you type in. */
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
 }
 
 button {
   border: 0;
   background: var(--accent);
   color: var(--on-accent);
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+button:hover {
+  background: color-mix(in srgb, var(--accent), var(--text) 15%);
 }
 
 button:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+button.quiet {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+
+button.danger {
+  background: var(--error);
+  color: var(--on-error);
+}
+
+button.danger:hover {
+  background: color-mix(in srgb, var(--error), var(--text) 15%);
+}
+
+button.icon-button,
+button.add {
+  background: transparent;
+  color: var(--muted);
+}
+
+button.icon-button {
+  flex: none;
+  width: var(--control);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+button.add {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem;
+  text-align: start;
+}
+
+button.quiet:hover,
+button.icon-button:hover,
+button.add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+button.risky,
+button.risky:hover {
+  color: var(--error);
 }
 
 a {
@@ -91,6 +173,21 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon[data-icon="more"] {
+  stroke-width: 3;
 }
 
 .muted {
@@ -103,54 +200,14 @@ a {
   color: var(--error);
 }
 
-.auth input,
-.auth button {
-  width: 100%;
-}
-
-textarea {
-  width: 100%;
-  resize: vertical;
-}
-
-h2,
-h3 {
-  font-size: 1rem;
-  line-height: 1.3;
-}
-
-button.quiet {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-}
-
-button.danger {
-  background: var(--error);
-  color: var(--on-error);
-}
-
-.page {
-  width: 100%;
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 1rem 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  overflow-wrap: anywhere;
-}
-
-.page.wide {
-  max-width: none;
-}
-
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+/* Hidden from sight, but still read out by screen readers. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .actions,
@@ -158,6 +215,375 @@ button.danger {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.logo svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* The page that says something wasn't found. */
+.card {
+  margin: auto;
+  width: min(24rem, calc(100% - 2rem));
+  display: grid;
+  gap: 1.25rem;
+  padding: 2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+/* Login and sign-up */
+
+.welcome {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.welcome-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 3rem;
+  background: var(--panel);
+  color: #ffffff;
+}
+
+.welcome-panel .logo {
+  font-size: 1.375rem;
+}
+
+.welcome-panel .logo svg {
+  width: 2.25rem;
+  height: 2.25rem;
+  /* The icon is as green as the panel, so give it an edge. */
+  border-radius: 0.5625rem;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+.tagline {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.pitch {
+  margin-top: 0.75rem;
+  color: #dff1ea;
+  font-size: 1.125rem;
+}
+
+.sample {
+  max-width: 34rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.sample > div {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: rgb(255 255 255 / 0.13);
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sample span {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  background: #ffffff;
+  color: #17201d;
+  border-radius: 0.5rem;
+  font-weight: 400;
+}
+
+.sample .icon {
+  color: #17664c;
+}
+
+.auth {
+  width: min(24rem, calc(100% - 2.5rem));
+  margin: auto;
+  padding-block: 2rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.auth h1 {
+  margin-bottom: 0.25rem;
+  font-size: 1.75rem;
+}
+
+.auth input {
+  width: 100%;
+}
+
+.auth input,
+.auth button {
+  min-height: 2.75rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  gap: 0.5rem;
+}
+
+/* The top bar, and "My boards" */
+
+.top-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.top-bar a {
+  display: flex;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: 0.5rem;
+}
+
+.account {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.avatar {
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  background: var(--soft-accent);
+  color: var(--accent);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.page {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.boards,
+.lists,
+.cards {
+  padding: 0;
+  list-style: none;
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+[data-board-color="0"] {
+  --board: #1d9e75;
+}
+
+[data-board-color="1"] {
+  --board: #3b82d6;
+}
+
+[data-board-color="2"] {
+  --board: #7f77dd;
+}
+
+[data-board-color="3"] {
+  --board: #d85a30;
+}
+
+[data-board-color="4"] {
+  --board: #d4537e;
+}
+
+[data-board-color="5"] {
+  --board: #cf8a1c;
+}
+
+.board-tile,
+.new-board {
+  width: 100%;
+  height: 100%;
+  min-height: 7.5rem;
+  border-radius: 0.75rem;
+}
+
+.board-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  background: linear-gradient(var(--board) 0.375rem, var(--surface) 0.375rem);
+  color: var(--text);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  text-decoration: none;
+}
+
+.board-tile:hover {
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.12), 0 0 0 1px var(--border);
+}
+
+.board-tile .name {
+  padding-top: 0.375rem;
+  font-weight: 600;
+}
+
+button.new-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1.5px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+button.new-board:hover {
+  border-color: var(--accent);
+  background: var(--soft-accent);
+  color: var(--accent);
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.375rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+
+.template {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.template:hover {
+  border-color: var(--border);
+}
+
+.template:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft-accent);
+}
+
+.template input {
+  min-height: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  accent-color: var(--accent);
+}
+
+.template .muted {
+  display: block;
+}
+
+/* A board fills the screen, and its lists scroll inside it. */
+
+.board-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.board > .empty,
+.board > .error {
+  padding: 0 1.25rem 0.75rem;
+}
+
+.board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+}
+
+.board-name {
+  min-width: 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 0.25rem solid var(--board);
+}
+
+.board-name a {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.board-name a:hover {
+  text-decoration: underline;
+}
+
+.board-name h1 {
+  font-size: 1.375rem;
 }
 
 .rename {
@@ -174,79 +600,82 @@ button.danger {
   width: 100%;
 }
 
-.boards,
-.lists,
-.cards {
-  padding: 0;
-  list-style: none;
-}
-
-.boards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
-  gap: 0.75rem;
-}
-
-.boards a {
-  display: block;
-  height: 100%;
-  min-height: 5rem;
-  padding: 1rem;
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 0.75rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.boards a:hover {
-  text-decoration: underline;
-}
-
 .lists {
   /* Keeps the cards' hidden text from widening the page. */
   position: relative;
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
   overflow-x: auto;
-  padding-bottom: 1rem;
+  padding: 0.25rem 1.25rem 1rem;
+}
+
+.lists:focus-visible {
+  outline-offset: -2px;
 }
 
 .lists > li {
-  flex: 0 0 16rem;
-  min-height: 6rem;
-  display: grid;
-  align-content: start;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--surface);
+  flex: 0 0 17.5rem;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: var(--column);
   border-radius: 0.75rem;
 }
 
+.lists > .add-list {
+  background: transparent;
+  border: 1.5px dashed var(--border);
+}
+
 .list-header {
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
+  padding-inline-start: 0.5rem;
 }
 
 .list-header h2 {
   min-width: 0;
+  font-size: 0.9375rem;
+}
+
+.count {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .cards {
+  position: relative;
+  min-height: 0;
   display: grid;
+  /* Without this, the rows would shrink instead of scrolling. */
+  grid-auto-rows: max-content;
   gap: 0.5rem;
+  overflow-y: auto;
+  /* Room for the outline of the card the keyboard is on. */
+  padding: 0.25rem;
 }
 
 .card-face {
+  position: relative;
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
-  background: var(--background);
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  font-size: 0.9375rem;
   font-weight: 400;
   text-align: start;
   overflow-wrap: anywhere;
@@ -256,19 +685,18 @@ button.danger {
   -webkit-touch-callout: none;
 }
 
+.card-face:hover {
+  background: var(--surface);
+  box-shadow: var(--shadow), 0 0 0 1px var(--border);
+}
+
 .card-face.dragging {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+  box-shadow: var(--shadow-large);
   cursor: grabbing;
 }
 
 .moving {
   opacity: 0.4;
-}
-
-.card-face:hover {
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .labels,
@@ -280,17 +708,30 @@ button.danger {
 }
 
 .summary {
-  gap: 0.25rem 0.75rem;
+  gap: 0.25rem 0.5rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+}
+
+.summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.summary > .overdue {
+  padding: 0 0.375rem;
+  background: var(--soft-error);
+  color: var(--error);
+  border-radius: 0.25rem;
 }
 
 .label {
   max-width: 100%;
   padding: 0.125rem 0.5rem;
   border-radius: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .label[data-color="red"] {
@@ -333,16 +774,6 @@ button.danger {
   color: light-dark(#38423e, #e3e9e6);
 }
 
-/* Hidden from sight, but still read out by screen readers. */
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .card-form {
   gap: 0.5rem;
 }
@@ -353,85 +784,83 @@ button.danger {
   scroll-margin-inline: 1rem;
 }
 
-.panel {
-  padding: 1.5rem;
-  background: var(--surface);
-  border-radius: 0.75rem;
-}
+/* The "⋯" menus. Their place is set when they open, next to the button. */
 
-.panel button {
-  justify-self: start;
-}
-
-fieldset {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-
-legend {
-  margin-bottom: 0.375rem;
-  padding: 0;
-  font-weight: 500;
-}
-
-.templates {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 0.5rem;
-}
-
-.template {
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  cursor: pointer;
-}
-
-.template:has(:checked) {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.template input {
-  min-height: 0;
-  width: 1rem;
-  height: 1rem;
-  margin-top: 0.25rem;
-  accent-color: var(--accent);
-}
-
-.template .muted {
-  display: block;
-}
-
-dialog {
-  width: min(24rem, calc(100% - 2rem));
-  margin: auto;
-  padding: 1.5rem;
-  border: 0;
+.menu {
+  position: fixed;
+  inset: auto;
+  min-width: 11rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow-large);
 }
 
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.5);
+.menu button {
+  width: 100%;
+  display: block;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  text-align: start;
 }
 
-.card-dialog {
-  width: min(36rem, calc(100% - 2rem));
+.menu button:hover {
+  background: var(--hover);
+}
+
+.menu button.risky {
+  color: var(--error);
+}
+
+/* Windows */
+
+dialog {
+  width: min(24rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-large);
   overflow-wrap: anywhere;
 }
 
+dialog::backdrop {
+  background: rgb(8 16 13 / 0.55);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dialog-header h2 {
+  font-size: 1.25rem;
+}
+
+.new-board-dialog {
+  width: min(34rem, calc(100% - 2rem));
+}
+
+.new-board-dialog .dialog-header {
+  margin-bottom: 1rem;
+}
+
+.card-dialog {
+  width: min(48rem, calc(100% - 2rem));
+  padding: 0;
+}
+
 .card-dialog[open] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  display: flex;
+  flex-direction: column;
 }
 
 .card-dialog:focus-visible,
@@ -439,41 +868,117 @@ dialog::backdrop {
   outline: none;
 }
 
-.card-dialog .bar {
-  flex-wrap: nowrap;
-  align-items: flex-start;
+.card-dialog > .dialog-header {
+  flex: none;
+  padding: 1.25rem 1.25rem 0.75rem;
 }
 
-.card-dialog form > button[type="submit"] {
-  justify-self: start;
+.card-dialog > .notice {
+  flex: none;
+  margin: 0 1.25rem 1rem;
 }
 
-.card-dialog input[type="date"] {
-  justify-self: start;
+.card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Looks like a heading until you point at it or type in it. */
+.card-title textarea {
+  display: block;
+  field-sizing: content;
+  max-height: 8rem;
+  padding: 0.125rem 0.5rem;
+  border-color: transparent;
+  background: transparent;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+  resize: none;
+}
+
+.card-title textarea:hover,
+.card-title textarea:focus {
+  border-color: var(--border);
+}
+
+.card-title p {
+  padding-inline-start: 0.5625rem;
+}
+
+.card-columns {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  align-items: start;
+  gap: 1.5rem;
+  overflow-y: auto;
+  padding: 0.5rem 1.25rem 1.25rem 1.75rem;
+}
+
+.card-main,
+.card-side,
+.card-dialog section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card-main,
+.card-side {
+  gap: 1.5rem;
+}
+
+.card-side {
+  padding: 1rem;
+  background: var(--background);
+  border-radius: 0.75rem;
+}
+
+.card-side input[type="date"] {
+  width: 100%;
 }
 
 .card-dialog section {
-  display: grid;
-  gap: 0.75rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border);
+  gap: 0.5rem;
 }
 
 .card-dialog section > button {
   justify-self: start;
 }
 
+.dialog-footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
 .notice {
   display: grid;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 0.75rem;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.5rem;
 }
 
+.progress {
+  height: 0.375rem;
+  overflow: hidden;
+  background: var(--column);
+  border-radius: 0.25rem;
+}
+
+.progress > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
 .rows {
   display: grid;
-  gap: 0.5rem;
   padding: 0;
   list-style: none;
 }
@@ -482,20 +987,25 @@ dialog::backdrop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.25rem;
+}
+
+.item-actions {
+  display: flex;
 }
 
 .tick {
-  flex: 1 1 12rem;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
 .tick label {
-  min-height: 2.75rem;
+  min-height: var(--control);
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   justify-items: start;
   gap: 0.75rem;
+  font-size: 0.9375rem;
   font-weight: 400;
   cursor: pointer;
 }
@@ -517,8 +1027,12 @@ dialog::backdrop {
   gap: 0.75rem;
 }
 
+.label-form input[name="name"] {
+  width: 100%;
+}
+
 .colors .label {
-  min-height: 2.75rem;
+  min-height: var(--control);
   display: flex;
   align-items: center;
   gap: 0.375rem;
@@ -538,4 +1052,58 @@ dialog::backdrop {
 
 .item-form .error {
   width: 100%;
+}
+
+/* Phones */
+
+@media (max-width: 48rem) {
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .welcome-panel {
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1.75rem 1.25rem 1.5rem;
+    text-align: center;
+  }
+
+  .tagline {
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .pitch,
+  .sample {
+    display: none;
+  }
+
+  .auth {
+    margin-block: 0 auto;
+  }
+
+  .card-columns {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1.25rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .lists > li {
+    flex-basis: min(20rem, 84vw);
+    scroll-snap-align: center;
+  }
+
+  /* One list per swipe, except while a card is being carried across. */
+  .lists:not(.dragging) {
+    scroll-snap-type: x mandatory;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress > div {
+    transition: none;
+  }
 }

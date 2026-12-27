@@ -177,7 +177,12 @@ export function BoardLists({
             {error}
           </p>
         )}
-        <ul ref={row} className="lists" aria-label="Lists" tabIndex={0}>
+        <ul
+          ref={row}
+          className={cardId ? "lists dragging" : "lists"}
+          aria-label="Lists"
+          tabIndex={0}
+        >
           {shown.map((list) => (
             <ListColumn
               key={list.id}
@@ -186,7 +191,7 @@ export function BoardLists({
               onDeleted={() => row.current?.focus()}
             />
           ))}
-          <li>
+          <li className="add-list">
             <AddList boardId={boardId} listCount={lists.length} />
           </li>
         </ul>
@@ -202,6 +207,7 @@ export function BoardLists({
         <CardDialog
           key={openCard.id}
           card={openCard}
+          listName={findList(openId)?.name ?? ""}
           boardLabels={labels}
           onClose={() => setOpenId(null)}
           onDeleted={() => row.current?.focus()}

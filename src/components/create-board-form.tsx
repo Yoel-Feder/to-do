@@ -8,11 +8,15 @@ export function CreateBoardForm() {
   const [state, action, pending] = useActionState(createBoard, {});
 
   return (
-    <form action={action} className="panel">
-      <h2>New board</h2>
+    <form action={action}>
       <label>
         Name
-        <input name="name" maxLength={100} autoComplete="off" required />
+        <input
+          name="name"
+          maxLength={100}
+          autoComplete="off"
+          required
+        />
       </label>
       <fieldset>
         <legend>Start with</legend>

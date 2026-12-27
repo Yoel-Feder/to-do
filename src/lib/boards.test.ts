@@ -25,6 +25,7 @@ import {
   parseItemText,
   setItemDone,
 } from "./checklist";
+import { boardColor, boardColors } from "./board-color";
 import { createAuth } from "./create-auth";
 import {
   createLabel,
@@ -470,4 +471,32 @@ test("owners can delete a card with its details; nobody else can", () => {
   addCard(db, ada, toDo.id, "New");
   moveCard(db, ada, a.id, toDo.id, null);
   expect(cardTitles(ada, id)).toEqual([["C", "New", "A"], []]);
+});
+
+test("the list of boards counts each board's lists and cards", () => {
+  const work = createBoard(db, ada, "Work", ["To do", "Done"]);
+  createBoard(db, ada, "Empty", []);
+  const [toDo, done] = getBoard(db, ada, work)!.lists;
+  addCard(db, ada, toDo.id, "Report");
+  addCard(db, ada, done.id, "Slides");
+  addCard(db, ada, done.id, "Email");
+  const cards = getBoard(db, ada, work)!.lists.flatMap((list) => list.cards);
+  for (const [index, dueDate] of ["2027-01-31", "2027-02-01"].entries()) {
+    const { id, title } = cards[index];
+    updateCard(db, ada, id, { title, description: "", dueDate });
+  }
+
+  const boards = listBoards(db, ada);
+  expect(boards).toMatchObject([
+    { name: "Work", lists: 2, cards: 3 },
+    { name: "Empty", lists: 0, cards: 0, dueDates: [] },
+  ]);
+  expect(boards[0].dueDates.toSorted()).toEqual(["2027-01-31", "2027-02-01"]);
+});
+
+test("a board always gets the same one of the colors", () => {
+  const id = createBoard(db, ada, "Work", []);
+  expect(boardColor(id)).toBe(boardColor(id));
+  expect(boardColor(id)).toBeLessThan(boardColors);
+  expect(boardColor("not hex")).toBe(0);
 });

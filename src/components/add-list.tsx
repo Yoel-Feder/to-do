@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { addList } from "@/app/actions/lists";
 import { maxListName } from "@/lib/card-options";
+import { Icon } from "./icon";
 import { SaveForm } from "./save-form";
 
 /** The last column of a board. The form stays open, to add several lists. */
@@ -26,12 +27,12 @@ export function AddList({
     return (
       <button
         type="button"
-        className="quiet"
+        className="add"
         // Closing the form puts the keyboard back here, but loading the page doesn't.
         autoFocus={view === "closed"}
         onClick={() => setView("open")}
       >
-        + Add a list
+        <Icon name="plus" /> Add a list
       </button>
     );
   }

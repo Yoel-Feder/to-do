@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteCard } from "@/app/actions/cards";
+import { Icon } from "./icon";
 
 /** The button at the end of a card's window. It asks before deleting. */
 export function DeleteCard({
@@ -20,7 +21,7 @@ export function DeleteCard({
       <section aria-label="Delete card">
         <button
           type="button"
-          className="quiet"
+          className="add risky"
           // Keeping the card puts the keyboard back here, but opening it doesn't.
           autoFocus={view === "closed"}
           onClick={() => {
@@ -28,7 +29,7 @@ export function DeleteCard({
             setView("asking");
           }}
         >
-          Delete card
+          <Icon name="trash" /> Delete card
         </button>
       </section>
     );
