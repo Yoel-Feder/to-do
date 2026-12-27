@@ -218,17 +218,46 @@ button.danger {
   gap: 0.5rem;
 }
 
-.cards li {
-  padding: 0.5rem 0.75rem;
+.card-title {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
   background: var(--background);
-  border-radius: 0.5rem;
+  color: var(--text);
+  font-weight: 400;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: grab;
+  /* Holding a card on a phone picks it up, rather than selecting its text. */
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.add-card {
+.card-title.dragging {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+  cursor: grabbing;
+}
+
+.moving {
+  opacity: 0.4;
+}
+
+.card-title span {
+  color: var(--muted);
+}
+
+.card-title:hover {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.card-form {
   gap: 0.5rem;
 }
 
-.add-card input {
+.card-form input {
   width: 100%;
 }
 

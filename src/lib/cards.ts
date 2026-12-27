@@ -49,3 +49,63 @@ export function addCard(
     })
     .immediate();
 }
+
+/** Returns the id of the card's board, or null if the user has no such card. */
+export function renameCard(
+  db: Database.Database,
+  userId: string,
+  id: string,
+  title: string,
+) {
+  const card = db
+    .prepare(
+      `update card set title = ?
+       where id = ? and listId in (
+         select list.id from list join board on board.id = list.boardId
+         where board.userId = ?
+       )
+       returning (select boardId from list where list.id = card.listId) as boardId`,
+    )
+    .get(title, id, userId) as { boardId: string } | undefined;
+  return card?.boardId ?? null;
+}
+
+/**
+ * Moves the card to a list on the same board: above the card `beforeId`, or to
+ * the bottom if that is null or no longer there. Returns the board's id, or
+ * null if the user has no such card and list.
+ */
+export function moveCard(
+  db: Database.Database,
+  userId: string,
+  id: string,
+  listId: string,
+  beforeId: string | null,
+) {
+  return db
+    .transaction(() => {
+      const board = db
+        .prepare(
+          `select board.id from card
+           join list source on source.id = card.listId
+           join board on board.id = source.boardId
+           join list target on target.boardId = board.id
+           where card.id = ? and target.id = ? and board.userId = ?`,
+        )
+        .get(id, listId, userId) as { id: string } | undefined;
+      if (!board) return null;
+
+      const ids = listCards(db, listId)
+        .map((card) => card.id)
+        .filter((other) => other !== id);
+      const index = beforeId === null ? -1 : ids.indexOf(beforeId);
+      ids.splice(index < 0 ? ids.length : index, 0, id);
+
+      const place = db.prepare(
+        "update card set listId = ?, position = ? where id = ?",
+      );
+      ids.forEach((cardId, position) => place.run(listId, position, cardId));
+      return board.id;
+    })
+    .immediate();
+}
