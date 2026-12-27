@@ -1,0 +1,79 @@
+import { randomUUID } from "node:crypto";
+import type Database from "better-sqlite3";
+
+export type Board = { id: string; name: string };
+export type List = { id: string; name: string };
+
+export const maxBoardName = 100;
+
+/** The tidied name, or null if it is empty or too long. */
+export function parseBoardName(value: unknown) {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  return name && name.length <= maxBoardName ? name : null;
+}
+
+// Every function takes the user's id and only touches boards they own.
+
+export function listBoards(db: Database.Database, userId: string) {
+  return db
+    .prepare(
+      "select id, name from board where userId = ? order by createdAt, rowid",
+    )
+    .all(userId) as Board[];
+}
+
+export function getBoard(db: Database.Database, userId: string, id: string) {
+  const board = db
+    .prepare("select id, name from board where id = ? and userId = ?")
+    .get(id, userId) as Board | undefined;
+  if (!board) return null;
+
+  const lists = db
+    .prepare("select id, name from list where boardId = ? order by position")
+    .all(id) as List[];
+  return { ...board, lists };
+}
+
+export function createBoard(
+  db: Database.Database,
+  userId: string,
+  name: string,
+  listNames: string[],
+) {
+  const id = randomUUID();
+  db.transaction(() => {
+    db.prepare(
+      "insert into board (id, userId, name, createdAt) values (?, ?, ?, ?)",
+    ).run(id, userId, name, Date.now());
+    const addList = db.prepare(
+      "insert into list (id, boardId, name, position) values (?, ?, ?, ?)",
+    );
+    listNames.forEach((listName, position) =>
+      addList.run(randomUUID(), id, listName, position),
+    );
+  })();
+  return id;
+}
+
+/** Returns false if the user has no such board. */
+export function renameBoard(
+  db: Database.Database,
+  userId: string,
+  id: string,
+  name: string,
+) {
+  return (
+    db
+      .prepare("update board set name = ? where id = ? and userId = ?")
+      .run(name, id, userId).changes > 0
+  );
+}
+
+/** Also removes the board's lists. Returns false if the user has no such board. */
+export function deleteBoard(db: Database.Database, userId: string, id: string) {
+  return (
+    db.prepare("delete from board where id = ? and userId = ?").run(id, userId)
+      .changes > 0
+  );
+}

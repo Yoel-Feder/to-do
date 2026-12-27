@@ -1,0 +1,34 @@
+import type Database from "better-sqlite3";
+
+// Schema changes in order. Never edit one that has been released: add another.
+// The login tables are managed by Better Auth, see src/instrumentation.ts.
+const changes = [
+  `create table board (
+     id text primary key,
+     userId text not null references user(id) on delete cascade,
+     name text not null,
+     createdAt integer not null
+   );
+   create index board_userId on board(userId);
+   create table list (
+     id text primary key,
+     boardId text not null references board(id) on delete cascade,
+     name text not null,
+     position integer not null
+   );
+   create index list_boardId on list(boardId);`,
+];
+
+export function applySchema(database: Database.Database) {
+  database.pragma("foreign_keys = ON");
+  // "immediate" takes the write lock first, so two processes can't both apply.
+  database
+    .transaction(() => {
+      const done = database.pragma("user_version", { simple: true }) as number;
+      for (const change of changes.slice(done)) database.exec(change);
+      if (done < changes.length) {
+        database.pragma(`user_version = ${changes.length}`);
+      }
+    })
+    .immediate();
+}
