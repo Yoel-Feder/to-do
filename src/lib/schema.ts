@@ -47,6 +47,16 @@ export const changes = [
      position integer not null
    );
    create index checklistItem_cardId on checklistItem(cardId);`,
+  // Places used to start from 0 in each list. Now no two cards share one, so
+  // they can be compared between lists. Each list keeps the order it has.
+  `update card set position = ranked.place
+   from (
+     select card.id, row_number() over (
+       order by card.position, list.position, card.rowid
+     ) as place
+     from card join list on list.id = card.listId
+   ) as ranked
+   where ranked.id = card.id;`,
 ];
 
 export function applySchema(database: Database.Database) {

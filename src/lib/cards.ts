@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { maxCardTitle, maxDescription } from "./card-options";
+import { reorder } from "./card-order";
 import type { ChecklistItem } from "./checklist";
 import { listLabels, type Label } from "./labels";
 
@@ -12,6 +13,8 @@ export type CardDetails = {
 };
 export type Card = CardDetails & {
   id: string;
+  /** Its place in the order of the whole board, see card-order.ts. */
+  position: number;
   labels: Label[];
   checklist: ChecklistItem[];
 };
@@ -51,11 +54,11 @@ export function parseDueDate(value: unknown) {
 export function listCards(db: Database.Database, boardId: string) {
   const rows = db
     .prepare(
-      `select card.id, listId, title, description, dueDate
+      `select card.id, listId, title, description, dueDate, card.position
        from card join list on list.id = card.listId
        where list.boardId = ? order by card.position`,
     )
-    .all(boardId) as (CardDetails & { id: string; listId: string })[];
+    .all(boardId) as (Omit<Card, "labels" | "checklist"> & { listId: string })[];
   const labelled = db
     .prepare(
       `select cardId, labelId from cardLabel
@@ -77,9 +80,9 @@ export function listCards(db: Database.Database, boardId: string) {
 
   const cards = new Map<string, Card>();
   const byList = new Map<string, Card[]>();
-  for (const { id, listId, title, description, dueDate } of rows) {
-    const card = { id, title, description, dueDate, labels: [], checklist: [] };
-    cards.set(id, card);
+  for (const { listId, ...row } of rows) {
+    const card = { ...row, labels: [], checklist: [] };
+    cards.set(card.id, card);
     const list = byList.get(listId);
     if (list) list.push(card);
     else byList.set(listId, [card]);
@@ -135,9 +138,9 @@ export function addCard(
 
       db.prepare(
         `insert into card (id, listId, title, position)
-         select ?, ?, ?, coalesce(max(position) + 1, 0)
-         from card where listId = ?`,
-      ).run(randomUUID(), listId, title, listId);
+         select ?, ?, ?, coalesce(max(card.position) + 1, 0)
+         from card join list on list.id = card.listId where boardId = ?`,
+      ).run(randomUUID(), listId, title, list.boardId);
       return list.boardId;
     })
     .immediate();
@@ -180,44 +183,58 @@ export function deleteCard(db: Database.Database, userId: string, id: string) {
 }
 
 /**
- * Moves the card to a list on the same board: above the card `beforeId`, or to
- * the bottom if that is null or no longer there. Returns the board's id, or
- * null if the user has no such card and list.
+ * Moves the card to a list on the same board, where it keeps its place in the
+ * board's order. Returns the board's id, or null if the user has no such card
+ * and list.
  */
 export function moveCard(
   db: Database.Database,
   userId: string,
   id: string,
   listId: string,
+) {
+  return db
+    .transaction(() => {
+      const boardId = findCardBoard(db, userId, id);
+      if (!boardId) return null;
+      const { changes } = db
+        .prepare(
+          `update card set listId = list.id from list
+           where card.id = ? and list.id = ? and list.boardId = ?`,
+        )
+        .run(id, listId, boardId);
+      return changes > 0 ? boardId : null;
+    })
+    .immediate();
+}
+
+/**
+ * Puts the card above the card `beforeId` in its list, or at the bottom if that
+ * is null or no longer there. Returns the board's id, or null if the user has
+ * no such card.
+ */
+export function reorderCard(
+  db: Database.Database,
+  userId: string,
+  id: string,
   beforeId: string | null,
 ) {
   return db
     .transaction(() => {
-      const board = db
+      const boardId = findCardBoard(db, userId, id);
+      if (!boardId) return null;
+      const cards = db
         .prepare(
-          `select board.id from card
-           join list source on source.id = card.listId
-           join board on board.id = source.boardId
-           join list target on target.boardId = board.id
-           where card.id = ? and target.id = ? and board.userId = ?`,
+          `select id, position from card
+           where listId = (select listId from card where id = ?)
+           order by position`,
         )
-        .get(id, listId, userId) as { id: string } | undefined;
-      if (!board) return null;
-
-      const others = db
-        .prepare(
-          "select id from card where listId = ? and id <> ? order by position",
-        )
-        .all(listId, id) as { id: string }[];
-      const ids = others.map((card) => card.id);
-      const index = beforeId === null ? -1 : ids.indexOf(beforeId);
-      ids.splice(index < 0 ? ids.length : index, 0, id);
-
-      const place = db.prepare(
-        "update card set listId = ?, position = ? where id = ?",
-      );
-      ids.forEach((cardId, position) => place.run(listId, position, cardId));
-      return board.id;
+        .all(id) as { id: string; position: number }[];
+      const place = db.prepare("update card set position = ? where id = ?");
+      for (const card of reorder(cards, id, beforeId)) {
+        place.run(card.position, card.id);
+      }
+      return boardId;
     })
     .immediate();
 }
