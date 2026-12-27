@@ -9,8 +9,9 @@ import {
   parseBoardName,
   renameBoard,
 } from "./boards";
+import { addCard, parseCardTitle } from "./cards";
 import { createAuth } from "./create-auth";
-import { applySchema } from "./schema";
+import { applySchema, changes } from "./schema";
 import { findTemplate, templates } from "./templates";
 
 let db: Database.Database;
@@ -83,4 +84,68 @@ test("owners can rename and delete, and deleting removes the lists", () => {
   expect(deleteBoard(db, ada, id)).toBe(true);
   expect(getBoard(db, ada, id)).toBeNull();
   expect(countRows("list")).toBe(0);
+});
+
+const cardTitles = (userId: string, boardId: string) =>
+  getBoard(db, userId, boardId)?.lists.map((list) =>
+    list.cards.map((card) => card.title),
+  );
+
+test("cards keep their order and stay in their own list", () => {
+  const id = createBoard(db, ada, "Work", ["To do", "Doing", "Done"]);
+  const [toDo, doing] = getBoard(db, ada, id)!.lists;
+  expect(addCard(db, ada, toDo.id, "First")).toBe(id);
+  addCard(db, ada, doing.id, "Elsewhere");
+  addCard(db, ada, toDo.id, "Second");
+  addCard(db, ada, toDo.id, "Third");
+  expect(cardTitles(ada, id)).toEqual([
+    ["First", "Second", "Third"],
+    ["Elsewhere"],
+    [],
+  ]);
+});
+
+test("card titles are trimmed, and empty or long ones refused", () => {
+  expect(parseCardTitle("  Buy milk ")).toBe("Buy milk");
+  expect(parseCardTitle("x".repeat(200))).toHaveLength(200);
+  for (const bad of ["", "   ", "x".repeat(201), null, 5]) {
+    expect(parseCardTitle(bad)).toBeNull();
+  }
+});
+
+test("nobody can add a card to another user's list, or to a missing one", () => {
+  const id = createBoard(db, ada, "Private", ["To do"]);
+  const [list] = getBoard(db, ada, id)!.lists;
+  expect(addCard(db, bob, list.id, "Intruder")).toBeNull();
+  expect(addCard(db, ada, "nope", "Lost")).toBeNull();
+  expect(countRows("card")).toBe(0);
+});
+
+test("deleting a board removes its cards and no others", () => {
+  const work = createBoard(db, ada, "Work", ["To do"]);
+  const home = createBoard(db, ada, "Home", ["To do"]);
+  for (const id of [work, home]) {
+    addCard(db, ada, getBoard(db, ada, id)!.lists[0].id, "Task");
+  }
+  deleteBoard(db, ada, work);
+  expect(countRows("card")).toBe(1);
+  expect(cardTitles(ada, home)).toEqual([["Task"]]);
+});
+
+test("upgrading from version 1 keeps accounts and boards, and allows cards", () => {
+  // Go back to a database from before cards existed.
+  db.exec("drop table card; drop table list; drop table board;");
+  db.exec(changes[0]);
+  db.pragma("user_version = 1");
+  const id = createBoard(db, ada, "Work", ["To do", "Done"]);
+  const lists = db.prepare("select id, name from list order by position").all();
+
+  applySchema(db);
+
+  expect(countRows("user")).toBe(2);
+  const board = getBoard(db, ada, id)!;
+  expect(board.name).toBe("Work");
+  expect(board.lists.map(({ id, name }) => ({ id, name }))).toEqual(lists);
+  addCard(db, ada, board.lists[0].id, "New");
+  expect(cardTitles(ada, id)).toEqual([["New"], []]);
 });

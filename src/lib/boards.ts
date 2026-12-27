@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
+import { listCards, type Card } from "./cards";
 
 export type Board = { id: string; name: string };
-export type List = { id: string; name: string };
+export type List = { id: string; name: string; cards: Card[] };
 
 export const maxBoardName = 100;
 
@@ -31,8 +32,14 @@ export function getBoard(db: Database.Database, userId: string, id: string) {
 
   const lists = db
     .prepare("select id, name from list where boardId = ? order by position")
-    .all(id) as List[];
-  return { ...board, lists };
+    .all(id) as Omit<List, "cards">[];
+  return {
+    ...board,
+    lists: lists.map((list): List => ({
+      ...list,
+      cards: listCards(db, list.id),
+    })),
+  };
 }
 
 export function createBoard(
@@ -70,7 +77,7 @@ export function renameBoard(
   );
 }
 
-/** Also removes the board's lists. Returns false if the user has no such board. */
+/** Also removes the board's lists and cards. Returns false if the user has no such board. */
 export function deleteBoard(db: Database.Database, userId: string, id: string) {
   return (
     db.prepare("delete from board where id = ? and userId = ?").run(id, userId)

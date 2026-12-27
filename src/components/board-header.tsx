@@ -73,7 +73,7 @@ export function BoardHeader({ id, name }: { id: string; name: string }) {
       <dialog ref={dialog} aria-labelledby="delete-title">
         <form action={remove}>
           <h2 id="delete-title">Delete “{name}”?</h2>
-          <p>The board and its lists will be gone for good.</p>
+          <p>The board, its lists and its cards will be gone for good.</p>
           <div className="actions">
             <button
               type="button"
