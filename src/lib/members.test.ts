@@ -12,6 +12,12 @@ import {
 import { addCard, deleteCard, moveCard, updateCard } from "./cards";
 import { addItem, deleteItem, editItem, setItemDone } from "./checklist";
 import { setAssigned } from "./assignees";
+import {
+  addComment,
+  deleteComment,
+  editComment,
+  parseComment,
+} from "./comments";
 import { createAuth } from "./create-auth";
 import { createLabel, deleteLabel, setCardLabel, updateLabel } from "./labels";
 import { addList, deleteList, renameList } from "./lists";
@@ -215,6 +221,7 @@ function contentChanges() {
     editItem: (user: string) => editItem(db, user, item.id, "X"),
     setItemDone: (user: string) => setItemDone(db, user, item.id, true),
     deleteItem: (user: string) => deleteItem(db, user, item.id),
+    addComment: (user: string) => addComment(db, user, a.id, "X"),
     deleteLabel: (user: string) => deleteLabel(db, user, label.id),
     deleteCard: (user: string) => deleteCard(db, user, a.id),
     deleteList: (user: string) => deleteList(db, user, toDo.id),
@@ -311,10 +318,12 @@ test("a role is only for its own board", () => {
   ]);
 });
 
-test("deleting a board removes its members, invitations and assignments", () => {
-  setAssigned(db, owner, newCard(), editor, true);
+test("deleting a board removes everything about its people", () => {
+  const card = newCard();
+  setAssigned(db, owner, card, editor, true);
+  addComment(db, editor, card, "Hi");
   deleteBoard(db, owner, board);
-  for (const table of ["boardMember", "invitation", "cardMember"]) {
+  for (const table of ["boardMember", "invitation", "cardMember", "comment"]) {
     expect(db.prepare(`select * from ${table}`).all()).toEqual([]);
   }
   expect(listInvitations(db, invited)).toEqual([]);
@@ -322,7 +331,7 @@ test("deleting a board removes its members, invitations and assignments", () => 
 
 test("boards from before there were members keep working, and can be shared", () => {
   db.exec(
-    "drop table cardMember; drop table invitation; drop table boardMember;",
+    "drop table comment; drop table cardMember; drop table invitation; drop table boardMember;",
   );
   db.pragma("user_version = 5");
   applySchema(db);
@@ -408,9 +417,117 @@ test("people stay assigned when their role changes or the card moves", () => {
   expect(assignedTo(card)).toEqual(["Eddie"]);
 });
 
-test("deleting a card removes its assignments", () => {
+test("deleting a card removes its assignments and comments", () => {
   const card = newCard();
   setAssigned(db, owner, card, editor, true);
+  addComment(db, editor, card, "Hi");
   deleteCard(db, owner, card);
-  expect(db.prepare("select * from cardMember").all()).toEqual([]);
+  for (const table of ["cardMember", "comment"]) {
+    expect(db.prepare(`select * from ${table}`).all()).toEqual([]);
+  }
+});
+
+/** The card's comments, as someone on the board sees them. */
+const commentsOn = (cardId: string, userId = owner) =>
+  getBoard(db, userId, board)!
+    .lists.flatMap((list) => list.cards)
+    .find((card) => card.id === cardId)!.comments;
+
+/** Adds a comment, and returns its id. */
+function newComment(cardId: string, userId: string, text = "Hi") {
+  expect(addComment(db, userId, cardId, text)).toBe(board);
+  return commentsOn(cardId).at(-1)!.id;
+}
+
+test("comments are tidied, and empty or long ones refused", () => {
+  expect(parseComment("  One\r\ntwo \n")).toBe("One\ntwo");
+  expect(parseComment("x".repeat(2000))).toHaveLength(2000);
+  for (const bad of ["", " \n ", "x".repeat(2001), null, undefined, 5]) {
+    expect(parseComment(bad)).toBeNull();
+  }
+});
+
+test("everyone sees the comments, oldest first, without emails", () => {
+  const card = newCard();
+  const before = Date.now();
+  newComment(card, owner, "First");
+  newComment(card, editor, "Second");
+  newComment(newCard(), owner, "Elsewhere");
+  for (const user of [owner, editor, viewer]) {
+    expect(commentsOn(card, user)).toEqual([
+      {
+        id: expect.any(String),
+        authorId: owner,
+        authorName: "Olive",
+        text: "First",
+        createdAt: expect.any(Number),
+        edited: false,
+      },
+      expect.objectContaining({ authorName: "Eddie", text: "Second" }),
+    ]);
+  }
+  const [{ createdAt }] = commentsOn(card);
+  expect(createdAt).toBeGreaterThanOrEqual(before);
+  expect(createdAt).toBeLessThanOrEqual(Date.now());
+});
+
+test("only the author can edit a comment, which keeps its place", () => {
+  const card = newCard();
+  const mine = newComment(card, editor, "Mine");
+  newComment(card, owner, "Later");
+  expect(() => editComment(db, owner, mine, "X")).toThrow(
+    "You can only edit your own comments.",
+  );
+  expect(() => editComment(db, viewer, mine, "X")).toThrow(Refused);
+  for (const user of [invited, stranger]) {
+    expect(editComment(db, user, mine, "X")).toBeNull();
+  }
+  // Saving the same text isn't an edit.
+  expect(editComment(db, editor, mine, "Mine")).toBe(board);
+  expect(commentsOn(card)[0]).toMatchObject({ text: "Mine", edited: false });
+  expect(editComment(db, editor, mine, "Better")).toBe(board);
+  expect(commentsOn(card)).toMatchObject([
+    { text: "Better", edited: true },
+    { text: "Later", edited: false },
+  ]);
+  expect(editComment(db, editor, "nope", "X")).toBeNull();
+});
+
+test("authors can delete their own comments, and the owner anyone's", () => {
+  const card = newCard();
+  const owners = newComment(card, owner);
+  const first = newComment(card, editor);
+  const second = newComment(card, editor);
+  expect(() => deleteComment(db, editor, owners)).toThrow(
+    "You can only delete your own comments.",
+  );
+  expect(() => deleteComment(db, viewer, first)).toThrow(Refused);
+  for (const user of [invited, stranger]) {
+    expect(deleteComment(db, user, first)).toBeNull();
+  }
+  expect(commentsOn(card)).toHaveLength(3);
+  expect(deleteComment(db, editor, first)).toBe(board);
+  expect(deleteComment(db, owner, second)).toBe(board);
+  expect(deleteComment(db, owner, second)).toBeNull();
+  expect(commentsOn(card).map(({ id }) => id)).toEqual([owners]);
+});
+
+test("comments stay when their author becomes a viewer or leaves", () => {
+  const card = newCard();
+  const comment = newComment(card, editor);
+  setMemberRole(db, owner, board, editor, "viewer");
+  expect(() => editComment(db, editor, comment, "X")).toThrow(Refused);
+  expect(() => deleteComment(db, editor, comment)).toThrow(Refused);
+  leaveBoard(db, editor, board);
+  expect(editComment(db, editor, comment, "X")).toBeNull();
+  expect(deleteComment(db, editor, comment)).toBeNull();
+  expect(commentsOn(card)).toMatchObject([{ authorName: "Eddie", text: "Hi" }]);
+  expect(deleteComment(db, owner, comment)).toBe(board);
+});
+
+test("comments move with their card", () => {
+  const card = newCard();
+  newComment(card, editor);
+  moveCard(db, owner, card, getBoard(db, owner, board)!.lists[1].id, null);
+  expect(commentsOn(card)).toHaveLength(1);
 });

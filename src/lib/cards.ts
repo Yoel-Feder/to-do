@@ -4,6 +4,7 @@ import { boardOfCard, boardOfList, changeBoard } from "./access";
 import { listAssignees, type Assignee } from "./assignees";
 import { maxCardTitle, maxDescription } from "./card-options";
 import type { ChecklistItem } from "./checklist";
+import { listComments, type Comment } from "./comments";
 import { listLabels, type Label } from "./labels";
 
 /** `dueDate` is a day like "2027-01-31", without a time. */
@@ -17,6 +18,7 @@ export type Card = CardDetails & {
   labels: Label[];
   checklist: ChecklistItem[];
   assignees: Assignee[];
+  comments: Comment[];
 };
 
 /** The tidied title, or null if it is empty or too long. */
@@ -89,6 +91,7 @@ export function listCards(db: Database.Database, boardId: string) {
       labels: [],
       checklist: [],
       assignees: [],
+      comments: [],
     };
     cards.set(id, card);
     const list = byList.get(listId);
@@ -106,6 +109,9 @@ export function listCards(db: Database.Database, boardId: string) {
   }
   for (const { cardId, id, name } of listAssignees(db, boardId)) {
     cards.get(cardId)?.assignees.push({ id, name });
+  }
+  for (const { cardId, ...comment } of listComments(db, boardId)) {
+    cards.get(cardId)?.comments.push(comment);
   }
   return byList;
 }
@@ -142,7 +148,7 @@ export function updateCard(
   });
 }
 
-/** Also deletes the card's checklist. */
+/** Also deletes the card's checklist and comments. */
 export function deleteCard(db: Database.Database, userId: string, id: string) {
   return changeBoard(db, userId, "editor", () => boardOfCard(db, id), () => {
     db.prepare("delete from card where id = ?").run(id);

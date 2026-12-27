@@ -27,6 +27,7 @@ import { moveCard } from "@/app/actions/cards";
 import type { List } from "@/lib/boards";
 import type { Label } from "@/lib/labels";
 import type { Member } from "@/lib/members";
+import type { Role } from "@/lib/roles";
 import { AddCard } from "./add-card";
 import { AddList } from "./add-list";
 import { CardDialog } from "./card-dialog";
@@ -37,7 +38,7 @@ import { ListHeader } from "./list-header";
 
 /**
  * The board's lists. Cards can be dragged within a list or to another one.
- * Without `canEdit`, everything is only there to look at.
+ * For viewers, everything is only there to look at.
  */
 export function BoardLists({
   boardId,
@@ -45,15 +46,16 @@ export function BoardLists({
   lists,
   labels,
   members,
-  canEdit,
+  role,
 }: {
   boardId: string;
   userId: string;
   lists: List[];
   labels: Label[];
   members: Member[];
-  canEdit: boolean;
+  role: Role;
 }) {
+  const canEdit = role !== "viewer";
   const row = useRef<HTMLUListElement>(null);
   // What to show while a drop is being saved. Goes back to `lists` afterwards.
   const [saved, showSaving] = useOptimistic(lists);
@@ -234,6 +236,7 @@ export function BoardLists({
           key={openCard.id}
           card={openCard}
           userId={userId}
+          role={role}
           listName={findList(openId)?.name ?? ""}
           boardLabels={labels}
           members={members}

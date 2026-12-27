@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Card } from "@/lib/cards";
 import { Avatar } from "./avatar";
+import { CardComments } from "./card-comments";
 import { formatDay } from "./card-face";
 import { Icon } from "./icon";
 
@@ -110,6 +111,9 @@ export function CardView({
             ))}
           </ul>
         </section>
+      )}
+      {card.comments.length > 0 && (
+        <CardComments card={card} userId={userId} role="viewer" />
       )}
     </dialog>
   );

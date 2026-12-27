@@ -37,7 +37,8 @@ export function DeleteCard({
   return (
     <section aria-label="Delete card">
       <p>
-        Delete this card? Its description and checklist will be gone for good.
+        Delete this card? Its description, checklist and comments
+        will be gone for good.
       </p>
       <div className="actions">
         <button

@@ -83,6 +83,17 @@ export const changes = [
      primary key (cardId, userId)
    );
    create index cardMember_userId on cardMember(userId);`,
+  // Comments stay when their author leaves the board.
+  `create table comment (
+     id text primary key,
+     cardId text not null references card(id) on delete cascade,
+     userId text not null references user(id) on delete cascade,
+     text text not null,
+     createdAt integer not null,
+     editedAt integer
+   );
+   create index comment_cardId on comment(cardId);
+   create index comment_userId on comment(userId);`,
 ];
 
 export function applySchema(database: Database.Database) {
