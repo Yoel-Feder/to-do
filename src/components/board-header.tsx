@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/boards";
 import { boardColor } from "@/lib/board-color";
 import { Menu } from "./menu";
+import { useFollowed } from "./use-followed";
 
 /** The board's name. Only its owner can rename or delete it. */
 export function BoardHeader({
@@ -24,6 +25,7 @@ export function BoardHeader({
   children: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  const field = useFollowed<HTMLInputElement>(name);
   const dialog = useRef<HTMLDialogElement>(null);
   const [renameState, rename, renaming] = useActionState(
     async (_previous: FormState, form: FormData) => {
@@ -40,6 +42,7 @@ export function BoardHeader({
       {editing ? (
         <form action={rename} className="rename">
           <input
+            ref={field}
             name="name"
             aria-label="Board name"
             defaultValue={name}

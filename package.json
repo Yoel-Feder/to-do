@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node server.mjs dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node server.mjs start",
     "lint": "eslint",
     "setup": "node scripts/setup-env.mjs",
     "test": "vitest run"
@@ -18,13 +18,15 @@
     "better-sqlite3": "^13.2.0",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "typescript": "^5",

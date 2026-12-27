@@ -1,9 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import * as boards from "@/lib/boards";
 import { db } from "@/lib/db";
+import { live } from "@/lib/live";
 import { findTemplate } from "@/lib/templates";
 import { saveChange } from "./save-change";
 
@@ -40,8 +42,16 @@ export async function renameBoard(
   );
 }
 
+/** Shows the board again, for when someone else changed it. */
+export async function refreshBoard(id: string) {
+  await requireUser();
+  revalidatePath(`/boards/${String(id)}`);
+}
+
 export async function deleteBoard(id: string) {
   const user = await requireUser();
-  boards.deleteBoard(db, user.id, String(id));
+  if (boards.deleteBoard(db, user.id, String(id))) {
+    live.boards.changed(String(id));
+  }
   redirect("/");
 }

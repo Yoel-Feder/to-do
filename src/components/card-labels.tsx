@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import {
   createLabel,
   deleteLabel,
@@ -14,6 +14,8 @@ import type { Label } from "@/lib/labels";
 import { Icon } from "./icon";
 import { SaveCheckbox } from "./save-checkbox";
 import { SaveForm } from "./save-form";
+import { useFollowed } from "./use-followed";
+import { useKept } from "./use-kept";
 
 /** Puts the board's labels on the card, and manages the labels themselves. */
 export function CardLabels({
@@ -25,6 +27,7 @@ export function CardLabels({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<"start" | "adding" | "closed">("start");
+  const [labels, keep] = useKept(boardLabels);
   const close = () => setView("closed");
 
   return (
@@ -32,14 +35,15 @@ export function CardLabels({
       <h3 id="labels-title" ref={heading} tabIndex={-1}>
         Labels
       </h3>
-      {boardLabels.length > 0 && (
+      {labels.length > 0 && (
         <ul className="rows">
-          {boardLabels.map((label) => (
+          {labels.map((label) => (
             <LabelRow
               key={label.id}
               label={label}
               cardId={card.id}
               isOn={card.labels.some(({ id }) => id === label.id)}
+              onEditing={(isEditing) => keep(label.id, isEditing)}
               onDeleted={() => heading.current?.focus()}
             />
           ))}
@@ -70,11 +74,13 @@ function LabelRow({
   label,
   cardId,
   isOn,
+  onEditing,
   onDeleted,
 }: {
   label: Label;
   cardId: string;
   isOn: boolean;
+  onEditing: (isEditing: boolean) => void;
   onDeleted: () => void;
 }) {
   const [view, setView] = useState<"start" | "editing" | "deleting" | "closed">(
@@ -82,7 +88,11 @@ function LabelRow({
   );
   const [error, setError] = useState<string>();
   const [deleting, startDeleting] = useTransition();
-  const close = () => setView("closed");
+  const show = (next: "editing" | "deleting" | "closed") => {
+    setView(next);
+    onEditing(next === "editing");
+  };
+  const close = () => show("closed");
 
   if (view === "editing") {
     return (
@@ -92,7 +102,7 @@ function LabelRow({
           submitLabel="Save label"
           save={(form) => updateLabel(label.id, form)}
           onClose={close}
-          onDelete={() => setView("deleting")}
+          onDelete={() => show("deleting")}
         />
       </li>
     );
@@ -143,7 +153,7 @@ function LabelRow({
         className="icon-button"
         aria-label={`Edit label ${label.name}`}
         autoFocus={view === "closed"}
-        onClick={() => setView("editing")}
+        onClick={() => show("editing")}
       >
         <Icon name="pencil" />
       </button>
@@ -164,6 +174,22 @@ function LabelForm({
   onClose: () => void;
   onDelete?: () => void;
 }) {
+  const name = useFollowed<HTMLInputElement>(label?.name ?? "");
+  const colors = useRef<HTMLFieldSetElement>(null);
+  const savedColor = label?.color ?? labelColors[0];
+  const previousColor = useRef(savedColor);
+
+  // Does for the color what useFollowed does for the name.
+  useLayoutEffect(() => {
+    const options =
+      colors.current?.querySelectorAll<HTMLInputElement>("input") ?? [];
+    const chosen = [...options].find((option) => option.checked);
+    if (chosen?.value === previousColor.current) {
+      for (const option of options) option.checked = option.value === savedColor;
+    }
+    previousColor.current = savedColor;
+  }, [savedColor]);
+
   return (
     <SaveForm
       className="label-form"
@@ -174,6 +200,7 @@ function LabelForm({
       {(saving) => (
         <>
           <input
+            ref={name}
             name="name"
             aria-label="Label name"
             placeholder="Label name"
@@ -183,7 +210,7 @@ function LabelForm({
             autoFocus
             required
           />
-          <fieldset className="colors">
+          <fieldset ref={colors} className="colors">
             <legend className="hidden">Color</legend>
             {labelColors.map((color) => (
               <label key={color} className="label" data-color={color}>
@@ -191,7 +218,7 @@ function LabelForm({
                   type="radio"
                   name="color"
                   value={color}
-                  defaultChecked={color === (label?.color ?? labelColors[0])}
+                  defaultChecked={color === savedColor}
                 />
                 {color}
               </label>

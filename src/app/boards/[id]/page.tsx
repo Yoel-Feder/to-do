@@ -7,6 +7,7 @@ import { TopBar } from "@/components/top-bar";
 import { requireUser } from "@/lib/auth";
 import { getBoard } from "@/lib/boards";
 import { db } from "@/lib/db";
+import { live } from "@/lib/live";
 import { listPeople } from "@/lib/members";
 
 export const metadata: Metadata = { title: "Board" };
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Board" };
 export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
   const user = await requireUser();
   const { id } = await params;
+  const version = live.boards.version(id);
   const board = getBoard(db, user.id, id);
   const people = listPeople(db, user.id, id);
   if (!board || !people) notFound();
@@ -41,6 +43,7 @@ export default async function BoardPage({ params }: PageProps<"/boards/[id]">) {
         )}
         <BoardLists
           boardId={board.id}
+          version={version}
           userId={user.id}
           lists={board.lists}
           labels={board.labels}

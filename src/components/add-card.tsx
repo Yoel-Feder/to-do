@@ -8,9 +8,11 @@ import { CardForm } from "./card-form";
 export function AddCard({
   listId,
   listName,
+  onEditing,
 }: {
   listId: string;
   listName: string;
+  onEditing: (isEditing: boolean) => void;
 }) {
   const [view, setView] = useState<"start" | "open" | "closed">("start");
 
@@ -18,7 +20,10 @@ export function AddCard({
     return (
       <CardForm
         save={(form) => addCard(listId, form)}
-        onClose={() => setView("closed")}
+        onClose={() => {
+          setView("closed");
+          onEditing(false);
+        }}
       />
     );
   }
@@ -29,7 +34,10 @@ export function AddCard({
       aria-label={`Add a card to ${listName}`}
       // Closing the form puts the keyboard back here, but loading the page doesn't.
       autoFocus={view === "closed"}
-      onClick={() => setView("open")}
+      onClick={() => {
+        setView("open");
+        onEditing(true);
+      }}
     >
       <Icon name="plus" /> Add a card
     </button>
