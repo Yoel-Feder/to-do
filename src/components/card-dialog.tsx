@@ -6,7 +6,9 @@ import { maxCardTitle, maxDescription } from "@/lib/card-options";
 import type { Card } from "@/lib/cards";
 import type { Label } from "@/lib/labels";
 import type { Member } from "@/lib/members";
+import type { Role } from "@/lib/roles";
 import { CardChecklist } from "./card-checklist";
+import { CardComments } from "./card-comments";
 import { CardLabels } from "./card-labels";
 import { CardMembers } from "./card-members";
 import { DeleteCard } from "./delete-card";
@@ -17,6 +19,7 @@ import { SaveForm } from "./save-form";
 export function CardDialog({
   card,
   userId,
+  role,
   listName,
   boardLabels,
   members,
@@ -25,6 +28,7 @@ export function CardDialog({
 }: {
   card: Card;
   userId: string;
+  role: Role;
   listName: string;
   boardLabels: Label[];
   members: Member[];
@@ -144,6 +148,7 @@ export function CardDialog({
             )}
           </SaveForm>
           <CardChecklist card={card} />
+          <CardComments card={card} userId={userId} role={role} />
         </div>
         <div className="card-side">
           <label>

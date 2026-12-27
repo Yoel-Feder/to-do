@@ -1277,6 +1277,106 @@ dialog::backdrop {
   width: 100%;
 }
 
+/* Comments, as a chat */
+
+/* Laid out from the bottom, which keeps the newest comment in view. */
+.chat {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 22rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.25rem;
+  list-style: none;
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.25rem 0.5rem;
+}
+
+.message.yours {
+  flex-direction: row-reverse;
+}
+
+.message .avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.6875rem;
+}
+
+.bubble {
+  max-width: 75%;
+  padding: 0.5rem 0.75rem;
+  background: var(--column);
+  border-radius: 1rem 1rem 1rem 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.yours .bubble {
+  background: var(--soft-accent);
+  border-radius: 1rem 1rem 0.25rem 1rem;
+}
+
+.bubble .author {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.bubble .comment {
+  white-space: pre-wrap;
+}
+
+.bubble .muted {
+  font-size: 0.75rem;
+}
+
+.yours .bubble .muted {
+  text-align: end;
+}
+
+.message .ask {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.yours .ask {
+  justify-items: end;
+}
+
+.comment-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.message .comment-form {
+  width: 100%;
+}
+
+.comment-form textarea {
+  flex: 1 1 12rem;
+  min-width: 0;
+  field-sizing: content;
+  max-height: 10rem;
+}
+
+.comment-form .error {
+  width: 100%;
+}
+
 /* Phones */
 
 /* Too narrow for the welcome panel to sit beside the form. */

@@ -11,11 +11,16 @@ const maxAvatars = 3;
 
 /** What a card shows on the board: its title, and a summary of its details. */
 export function CardFace({ card, userId }: { card: Card; userId: string }) {
-  const { title, description, dueDate, labels, checklist, assignees } = card;
+  const { title, description, dueDate, labels, checklist, assignees, comments } =
+    card;
   const today = useToday();
   const isOverdue = !!dueDate && !!today && dueDate < today;
   const hasSummary =
-    dueDate || description || checklist.length > 0 || assignees.length > 0;
+    dueDate ||
+    description ||
+    checklist.length > 0 ||
+    assignees.length > 0 ||
+    comments.length > 0;
   const done = checklist.filter((item) => item.done).length;
 
   return (
@@ -54,6 +59,15 @@ export function CardFace({ card, userId }: { card: Card; userId: string }) {
               <Icon name="check" />
               {done}/{checklist.length}
               <span className="hidden"> done</span>
+            </span>
+          )}
+          {comments.length > 0 && (
+            <span title="Comments">
+              <Icon name="comment" />
+              {comments.length}
+              <span className="hidden">
+                {comments.length === 1 ? " comment" : " comments"}
+              </span>
             </span>
           )}
           {assignees.length > 0 && (
