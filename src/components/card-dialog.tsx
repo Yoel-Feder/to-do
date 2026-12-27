@@ -15,6 +15,8 @@ import { CardTabs, type CardTab } from "./card-tabs";
 import { DeleteCard } from "./delete-card";
 import { Icon } from "./icon";
 import { SaveForm } from "./save-form";
+import { findUnsaved } from "./unsaved";
+import { useFollowed } from "./use-followed";
 
 /** The window with everything about a card. It is open for as long as it is shown. */
 export function CardDialog({
@@ -24,6 +26,7 @@ export function CardDialog({
   listName,
   boardLabels,
   members,
+  lost,
   onClose,
   onDeleted,
 }: {
@@ -33,12 +36,17 @@ export function CardDialog({
   listName: string;
   boardLabels: Label[];
   members: Member[];
+  /** Why nothing can be saved any more, if someone else saw to that. */
+  lost?: string;
   onClose: () => void;
   onDeleted: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // The title, due date and Save button are outside the form, but belong to it.
   const formId = useId();
+  const title = useFollowed<HTMLTextAreaElement>(card.title);
+  const description = useFollowed<HTMLTextAreaElement>(card.description);
+  const dueDate = useFollowed<HTMLInputElement>(card.dueDate ?? "");
   const [tab, setTab] = useState<CardTab>("details");
   /** The question to ask before closing, if any. */
   const [asking, setAsking] = useState<string>();
@@ -77,6 +85,11 @@ export function CardDialog({
       aria-label={card.title}
       tabIndex={-1}
       onClose={onClose}
+      onSubmitCapture={(event) => {
+        if (!lost) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         closeUnlessChanged();
@@ -91,6 +104,7 @@ export function CardDialog({
       <header className="dialog-header">
         <div className="card-title">
           <textarea
+            ref={title}
             form={formId}
             name="title"
             aria-label="Title"
@@ -125,6 +139,16 @@ export function CardDialog({
           <Icon name="close" />
         </button>
       </header>
+      {lost && (
+        <div role="alert" className="notice">
+          <p>{lost} Copy anything you want to keep before you close it.</p>
+          <div className="actions">
+            <button type="button" className="quiet" onClick={close}>
+              Close card
+            </button>
+          </div>
+        </div>
+      )}
       {asking && (
         <div
           role="alertdialog"
@@ -159,6 +183,7 @@ export function CardDialog({
                     <label>
                       Description
                       <textarea
+                        ref={description}
                         name="description"
                         placeholder="Add more detail"
                         defaultValue={card.description}
@@ -174,6 +199,7 @@ export function CardDialog({
                 <label>
                   Due date
                   <input
+                    ref={dueDate}
                     form={formId}
                     type="date"
                     name="dueDate"
@@ -193,29 +219,17 @@ export function CardDialog({
                 />
               </div>
             </div>
-            <footer className="dialog-footer">
-              <button type="submit" form={formId}>
-                Save
-              </button>
-            </footer>
+            {!lost && (
+              <footer className="dialog-footer">
+                <button type="submit" form={formId}>
+                  Save
+                </button>
+              </footer>
+            )}
           </>
         }
         comments={<CardComments card={card} userId={userId} role={role} />}
       />
     </dialog>
   );
-}
-
-/** The fields with unsaved text. Ignores the form just saved, if any. */
-function findUnsaved(dialog: HTMLElement, saved?: HTMLFormElement) {
-  const fields = dialog.querySelectorAll<
-    HTMLInputElement | HTMLTextAreaElement
-  >("input:not([type=checkbox], [type=radio]), textarea");
-  const colors = dialog.querySelectorAll<HTMLInputElement>("[type=radio]");
-  return [
-    ...[...fields].filter(
-      (field) => field.form !== saved && field.value !== field.defaultValue,
-    ),
-    ...[...colors].filter((color) => color.checked !== color.defaultChecked),
-  ];
 }

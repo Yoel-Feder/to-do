@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { live } from "@/lib/live";
 import * as members from "@/lib/members";
 import { parseMemberRole } from "@/lib/roles";
 import type { FormState } from "./boards";
@@ -54,6 +55,7 @@ export async function answerInvitation(
     accept === true,
   );
   if (!id) return { error: invitationGone };
+  live.boards.changed(id);
   revalidatePath("/");
   return {};
 }
@@ -92,6 +94,7 @@ export async function removeMember(
 
 export async function leaveBoard(boardId: string) {
   const user = await requireUser();
-  members.leaveBoard(db, user.id, String(boardId));
+  const id = members.leaveBoard(db, user.id, String(boardId));
+  if (id) live.boards.changed(id);
   redirect("/");
 }

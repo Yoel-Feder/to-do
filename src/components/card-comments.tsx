@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   addComment,
   deleteComment,
@@ -13,6 +13,8 @@ import type { Role } from "@/lib/roles";
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { SaveForm } from "./save-form";
+import { useFollowed } from "./use-followed";
+import { useKept } from "./use-kept";
 
 /** The card's comments as a chat: the user's own on the right, newest last. */
 export function CardComments({
@@ -24,7 +26,7 @@ export function CardComments({
   userId: string;
   role: Role;
 }) {
-  const { comments } = card;
+  const [comments, keep] = useKept(card.comments);
   const chat = useRef<HTMLDivElement>(null);
 
   return (
@@ -45,6 +47,7 @@ export function CardComments({
                 comment={comment}
                 isYours={comment.authorId === userId}
                 role={role}
+                onEditing={(isEditing) => keep(comment.id, isEditing)}
                 onDeleted={() => chat.current?.focus()}
               />
             ))}
@@ -89,14 +92,17 @@ function Message({
   comment,
   isYours,
   role,
+  onEditing,
   onDeleted,
 }: {
   comment: Comment;
   isYours: boolean;
   role: Role;
+  onEditing: (isEditing: boolean) => void;
   onDeleted: () => void;
 }) {
   const { id, authorName, text, createdAt, edited } = comment;
+  const field = useFollowed<HTMLTextAreaElement>(text);
   const [view, setView] = useState<"start" | "editing" | "asking" | "closed">(
     "start",
   );
@@ -105,7 +111,16 @@ function Message({
   const close = () => {
     setError(undefined);
     setView("closed");
+    onEditing(false);
   };
+
+  // Browsers put the cursor before the text that is already there.
+  useEffect(() => {
+    if (view !== "editing") return;
+    const end = field.current?.value.length ?? 0;
+    field.current?.setSelectionRange(end, end);
+  }, [view, field]);
+
   const canEdit = isYours && role !== "viewer";
   const canDelete = canEdit || role === "owner";
   const whose = isYours ? "your" : `${authorName}’s`;
@@ -122,7 +137,7 @@ function Message({
           {(saving) => (
             <>
               <textarea
-                ref={putCursorLast}
+                ref={field}
                 name="text"
                 aria-label="Your comment"
                 defaultValue={text}
@@ -196,7 +211,10 @@ function Message({
                 className="icon-button"
                 aria-label={`Edit your comment: ${text}`}
                 autoFocus={view === "closed"}
-                onClick={() => setView("editing")}
+                onClick={() => {
+                  setView("editing");
+                  onEditing(true);
+                }}
               >
                 <Icon name="pencil" />
               </button>
@@ -215,11 +233,6 @@ function Message({
       )}
     </li>
   );
-}
-
-/** Browsers put the cursor before the text that is already there. */
-function putCursorLast(field: HTMLTextAreaElement | null) {
-  field?.setSelectionRange(field.value.length, field.value.length);
 }
 
 // In the visitor's time zone. The server never shows these, as a card's window

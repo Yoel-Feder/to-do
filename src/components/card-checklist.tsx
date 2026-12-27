@@ -13,10 +13,13 @@ import type { ChecklistItem } from "@/lib/checklist";
 import { Icon } from "./icon";
 import { SaveCheckbox } from "./save-checkbox";
 import { SaveForm } from "./save-form";
+import { useFollowed } from "./use-followed";
+import { useKept } from "./use-kept";
 
 export function CardChecklist({ card }: { card: Card }) {
   const input = useRef<HTMLInputElement>(null);
   const items = card.checklist;
+  const [rows, keep] = useKept(items);
   const done = items.filter((item) => item.done).length;
 
   return (
@@ -36,12 +39,13 @@ export function CardChecklist({ card }: { card: Card }) {
           <div style={{ width: `${(done / items.length) * 100}%` }} />
         </div>
       )}
-      {items.length > 0 && (
+      {rows.length > 0 && (
         <ul className="rows">
-          {items.map((item) => (
+          {rows.map((item) => (
             <ItemRow
               key={item.id}
               item={item}
+              onEditing={(isEditing) => keep(item.id, isEditing)}
               onDeleted={() => input.current?.focus()}
             />
           ))}
@@ -78,15 +82,21 @@ export function CardChecklist({ card }: { card: Card }) {
 
 function ItemRow({
   item,
+  onEditing,
   onDeleted,
 }: {
   item: ChecklistItem;
+  onEditing: (isEditing: boolean) => void;
   onDeleted: () => void;
 }) {
   const [view, setView] = useState<"start" | "editing" | "closed">("start");
   const [error, setError] = useState<string>();
   const [deleting, startDeleting] = useTransition();
-  const close = () => setView("closed");
+  const field = useFollowed<HTMLInputElement>(item.text);
+  const close = () => {
+    setView("closed");
+    onEditing(false);
+  };
 
   if (view === "editing") {
     return (
@@ -100,6 +110,7 @@ function ItemRow({
           {(saving) => (
             <>
               <input
+                ref={field}
                 name="text"
                 aria-label="Checklist item"
                 defaultValue={item.text}
@@ -134,7 +145,10 @@ function ItemRow({
           className="icon-button"
           aria-label={`Edit ${item.text}`}
           autoFocus={view === "closed"}
-          onClick={() => setView("editing")}
+          onClick={() => {
+            setView("editing");
+            onEditing(true);
+          }}
         >
           <Icon name="pencil" />
         </button>

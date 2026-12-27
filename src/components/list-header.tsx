@@ -6,15 +6,18 @@ import type { List } from "@/lib/boards";
 import { maxListName } from "@/lib/card-options";
 import { Menu } from "./menu";
 import { SaveForm } from "./save-form";
+import { useFollowed } from "./use-followed";
 
 /** A list's name, with the controls to rename or delete it, if allowed. */
 export function ListHeader({
   list,
   canEdit,
+  onEditing,
   onDeleted,
 }: {
   list: List;
   canEdit: boolean;
+  onEditing: (isEditing: boolean) => void;
   onDeleted: () => void;
 }) {
   const [view, setView] = useState<"start" | "editing" | "deleting" | "closed">(
@@ -22,7 +25,11 @@ export function ListHeader({
   );
   const [error, setError] = useState<string>();
   const [deleting, startDeleting] = useTransition();
-  const close = () => setView("closed");
+  const name = useFollowed<HTMLInputElement>(list.name);
+  const close = () => {
+    setView("closed");
+    onEditing(false);
+  };
 
   if (view === "editing") {
     return (
@@ -35,6 +42,7 @@ export function ListHeader({
         {(saving) => (
           <>
             <input
+              ref={name}
               name="name"
               aria-label="List name"
               defaultValue={list.name}
@@ -104,7 +112,13 @@ export function ListHeader({
       </span>
       {canEdit && (
         <Menu label={`Menu for ${list.name}`} autoFocus={view === "closed"}>
-          <button type="button" onClick={() => setView("editing")}>
+          <button
+            type="button"
+            onClick={() => {
+              setView("editing");
+              onEditing(true);
+            }}
+          >
             Rename list
           </button>
           <button

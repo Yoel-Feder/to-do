@@ -5,5 +5,10 @@ export async function register() {
     const { auth } = await import("./lib/auth");
     const { runMigrations } = await getMigrations(auth.options);
     await runMigrations();
+
+    const { db } = await import("./lib/db");
+    const { live } = await import("./lib/live");
+    const { createLiveServer } = await import("./lib/live-server");
+    live.connect = createLiveServer(db, auth, live.boards);
   }
 }
