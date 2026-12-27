@@ -22,23 +22,28 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { startTransition, useOptimistic, useState } from "react";
+import { startTransition, useOptimistic, useRef, useState } from "react";
 import { moveCard } from "@/app/actions/cards";
 import type { List } from "@/lib/boards";
 import type { Label } from "@/lib/labels";
 import { AddCard } from "./add-card";
+import { AddList } from "./add-list";
 import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-face";
 import { CardItem } from "./card-item";
+import { ListHeader } from "./list-header";
 
 /** The board's lists. Cards can be dragged within a list or to another one. */
 export function BoardLists({
+  boardId,
   lists,
   labels,
 }: {
+  boardId: string;
   lists: List[];
   labels: Label[];
 }) {
+  const row = useRef<HTMLUListElement>(null);
   // What to show while a drop is being saved. Goes back to `lists` afterwards.
   const [saved, showSaving] = useOptimistic(lists);
   // The lists as they would be if the card were dropped now.
@@ -172,10 +177,18 @@ export function BoardLists({
             {error}
           </p>
         )}
-        <ul className="lists" aria-label="Lists" tabIndex={0}>
+        <ul ref={row} className="lists" aria-label="Lists" tabIndex={0}>
           {shown.map((list) => (
-            <ListColumn key={list.id} list={list} onOpen={setOpenId} />
+            <ListColumn
+              key={list.id}
+              list={list}
+              onOpen={setOpenId}
+              onDeleted={() => row.current?.focus()}
+            />
           ))}
+          <li>
+            <AddList boardId={boardId} listCount={lists.length} />
+          </li>
         </ul>
         <DragOverlay>
           {card && (
@@ -200,15 +213,17 @@ export function BoardLists({
 function ListColumn({
   list,
   onOpen,
+  onDeleted,
 }: {
   list: List;
   onOpen: (cardId: string) => void;
+  onDeleted: () => void;
 }) {
   const { setNodeRef } = useDroppable({ id: list.id, data: { isList: true } });
 
   return (
     <li ref={setNodeRef}>
-      <h2>{list.name}</h2>
+      <ListHeader list={list} onDeleted={onDeleted} />
       <SortableContext
         id={list.id}
         items={list.cards.map((card) => card.id)}
