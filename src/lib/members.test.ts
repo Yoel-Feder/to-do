@@ -11,6 +11,7 @@ import {
 } from "./boards";
 import { addCard, deleteCard, moveCard, updateCard } from "./cards";
 import { addItem, deleteItem, editItem, setItemDone } from "./checklist";
+import { setAssigned } from "./assignees";
 import { createAuth } from "./create-auth";
 import { createLabel, deleteLabel, setCardLabel, updateLabel } from "./labels";
 import { addList, deleteList, renameList } from "./lists";
@@ -26,7 +27,7 @@ import {
   setMemberRole,
 } from "./members";
 import { parseMemberRole, type MemberRole } from "./roles";
-import { applySchema, changes } from "./schema";
+import { applySchema } from "./schema";
 
 let db: Database.Database;
 /** A database with only the accounts. Making those is slow, so it's done once. */
@@ -71,6 +72,20 @@ function join(name: string, userId: string, role: MemberRole) {
   invite(db, owner, board, emailOf(name), role);
   answerInvitation(db, userId, board, true);
 }
+
+/** Adds a card to the board's first list, and returns its id. */
+function newCard() {
+  const [list] = getBoard(db, owner, board)!.lists;
+  addCard(db, owner, list.id, "Card");
+  return getBoard(db, owner, board)!.lists[0].cards.at(-1)!.id;
+}
+
+/** The names of who is assigned to the card, as the owner sees them. */
+const assignedTo = (cardId: string) =>
+  getBoard(db, owner, board)!
+    .lists.flatMap((list) => list.cards)
+    .find((card) => card.id === cardId)!
+    .assignees.map(({ name }) => name);
 
 const roleOf = (userId: string) => getBoard(db, userId, board)?.role;
 
@@ -296,20 +311,106 @@ test("a role is only for its own board", () => {
   ]);
 });
 
-test("deleting a board removes its members and invitations", () => {
+test("deleting a board removes its members, invitations and assignments", () => {
+  setAssigned(db, owner, newCard(), editor, true);
   deleteBoard(db, owner, board);
-  for (const table of ["boardMember", "invitation"]) {
+  for (const table of ["boardMember", "invitation", "cardMember"]) {
     expect(db.prepare(`select * from ${table}`).all()).toEqual([]);
   }
   expect(listInvitations(db, invited)).toEqual([]);
 });
 
 test("boards from before there were members keep working, and can be shared", () => {
-  db.exec("drop table invitation; drop table boardMember;");
-  db.pragma(`user_version = ${changes.length - 1}`);
+  db.exec(
+    "drop table cardMember; drop table invitation; drop table boardMember;",
+  );
+  db.pragma("user_version = 5");
   applySchema(db);
   expect(roleOf(owner)).toBe("owner");
   expect(roleOf(editor)).toBeUndefined();
   join("eddie", editor, "editor");
   expect(roleOf(editor)).toBe("editor");
+});
+
+test("anyone on the board can be assigned, and shows in the members' order", () => {
+  const card = newCard();
+  for (const person of [viewer, editor, owner]) {
+    expect(setAssigned(db, editor, card, person, true)).toBe(board);
+  }
+  expect(assignedTo(card)).toEqual(["Olive", "Eddie", "Vera"]);
+  // Doing it again changes nothing.
+  expect(setAssigned(db, owner, card, viewer, true)).toBe(board);
+  expect(assignedTo(card)).toEqual(["Olive", "Eddie", "Vera"]);
+  expect(setAssigned(db, owner, card, editor, false)).toBe(board);
+  expect(setAssigned(db, owner, card, editor, false)).toBe(board);
+  expect(assignedTo(card)).toEqual(["Olive", "Vera"]);
+  // Everyone sees who it is, but no emails.
+  expect(getBoard(db, viewer, board)!.lists[0].cards[0].assignees).toEqual([
+    { id: owner, name: "Olive" },
+    { id: viewer, name: "Vera" },
+  ]);
+});
+
+test("only the owner and editors can assign", () => {
+  const card = newCard();
+  setAssigned(db, owner, card, editor, true);
+  for (const on of [true, false]) {
+    expect(() => setAssigned(db, viewer, card, viewer, on)).toThrow(Refused);
+    expect(() => setAssigned(db, viewer, card, editor, on)).toThrow(Refused);
+    expect(setAssigned(db, invited, card, editor, on)).toBeNull();
+    expect(setAssigned(db, stranger, card, editor, on)).toBeNull();
+    expect(setAssigned(db, owner, "nope", editor, on)).toBeNull();
+  }
+  expect(assignedTo(card)).toEqual(["Eddie"]);
+});
+
+test("nobody who isn't on the board can be assigned", () => {
+  const card = newCard();
+  for (const person of [invited, stranger, "nope"]) {
+    expect(() => setAssigned(db, owner, card, person, true)).toThrow(
+      "This person is no longer on the board.",
+    );
+  }
+  expect(assignedTo(card)).toEqual([]);
+});
+
+test("leaving or being removed unassigns someone, on that board only", () => {
+  const cards = [newCard(), newCard()];
+  for (const card of cards) {
+    for (const person of [owner, editor, viewer]) {
+      setAssigned(db, owner, card, person, true);
+    }
+  }
+  const mine = createBoard(db, editor, "Eddie's", ["To do"]);
+  addCard(db, editor, getBoard(db, editor, mine)!.lists[0].id, "Mine");
+  const [own] = getBoard(db, editor, mine)!.lists[0].cards;
+  setAssigned(db, editor, own.id, editor, true);
+
+  // The owner can't go, so they stay assigned.
+  removeMember(db, owner, board, owner);
+  leaveBoard(db, owner, board);
+  removeMember(db, owner, board, editor);
+  leaveBoard(db, viewer, board);
+  for (const card of cards) expect(assignedTo(card)).toEqual(["Olive"]);
+  expect(getBoard(db, editor, mine)!.lists[0].cards[0].assignees).toEqual([
+    { id: editor, name: "Eddie" },
+  ]);
+
+  join("eddie", editor, "editor");
+  for (const card of cards) expect(assignedTo(card)).toEqual(["Olive"]);
+});
+
+test("people stay assigned when their role changes or the card moves", () => {
+  const card = newCard();
+  setAssigned(db, owner, card, editor, true);
+  setMemberRole(db, owner, board, editor, "viewer");
+  moveCard(db, owner, card, getBoard(db, owner, board)!.lists[1].id, null);
+  expect(assignedTo(card)).toEqual(["Eddie"]);
+});
+
+test("deleting a card removes its assignments", () => {
+  const card = newCard();
+  setAssigned(db, owner, card, editor, true);
+  deleteCard(db, owner, card);
+  expect(db.prepare("select * from cardMember").all()).toEqual([]);
 });

@@ -828,6 +828,31 @@ legend {
   border-radius: 0.25rem;
 }
 
+.summary > .assignees {
+  margin-inline-start: auto;
+}
+
+.assignee {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.assignees .avatar,
+.assignee .avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.625rem;
+}
+
+.assigned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0;
+  list-style: none;
+}
+
 .label {
   max-width: 100%;
   padding: 0.125rem 0.5rem;

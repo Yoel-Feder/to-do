@@ -86,7 +86,7 @@ export function Members({
                 person={member}
                 removal={{
                   label: `Remove ${member.name}`,
-                  question: `Remove ${member.name}? They can’t open this board any more, unless you invite them again.`,
+                  question: `Remove ${member.name}? They come off every card, and can’t open this board unless you invite them again.`,
                   confirm: "Remove",
                   remove: () => removeMember(boardId, id),
                   onRemoved: focusHeading,
@@ -332,7 +332,10 @@ function LeaveBoard({ boardId }: { boardId: string }) {
   }
   return (
     <div className="notice">
-      <p>Leave this board? To come back, you need a new invitation.</p>
+      <p>
+        Leave this board? You come off every card, and need a new invitation to
+        come back.
+      </p>
       <div className="actions">
         <button
           type="button"

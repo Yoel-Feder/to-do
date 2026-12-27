@@ -26,6 +26,7 @@ import { startTransition, useOptimistic, useRef, useState } from "react";
 import { moveCard } from "@/app/actions/cards";
 import type { List } from "@/lib/boards";
 import type { Label } from "@/lib/labels";
+import type { Member } from "@/lib/members";
 import { AddCard } from "./add-card";
 import { AddList } from "./add-list";
 import { CardDialog } from "./card-dialog";
@@ -42,11 +43,13 @@ export function BoardLists({
   boardId,
   lists,
   labels,
+  members,
   canEdit,
 }: {
   boardId: string;
   lists: List[];
   labels: Label[];
+  members: Member[];
   canEdit: boolean;
 }) {
   const row = useRef<HTMLUListElement>(null);
@@ -228,6 +231,7 @@ export function BoardLists({
           card={openCard}
           listName={findList(openId)?.name ?? ""}
           boardLabels={labels}
+          members={members}
           onClose={() => setOpenId(null)}
           onDeleted={() => row.current?.focus()}
         />

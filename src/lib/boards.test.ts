@@ -167,7 +167,7 @@ test("deleting a board removes its cards and no others", () => {
 /** Replaces the board tables with empty ones from an earlier version. */
 function goBackTo(version: number) {
   db.exec(
-    `drop table invitation; drop table boardMember;
+    `drop table cardMember; drop table invitation; drop table boardMember;
      drop table checklistItem; drop table cardLabel; drop table label;
      drop table card; drop table list; drop table board;`,
   );
@@ -295,6 +295,7 @@ test("upgrading from version 2 keeps cards, which start without details", () => 
       ...details("Old"),
       labels: [],
       checklist: [],
+      assignees: [],
     },
   ]);
 });

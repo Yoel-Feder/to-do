@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { boardOfCard, boardOfList, changeBoard } from "./access";
+import { listAssignees, type Assignee } from "./assignees";
 import { maxCardTitle, maxDescription } from "./card-options";
 import type { ChecklistItem } from "./checklist";
 import { listLabels, type Label } from "./labels";
@@ -15,6 +16,7 @@ export type Card = CardDetails & {
   id: string;
   labels: Label[];
   checklist: ChecklistItem[];
+  assignees: Assignee[];
 };
 
 /** The tidied title, or null if it is empty or too long. */
@@ -79,7 +81,15 @@ export function listCards(db: Database.Database, boardId: string) {
   const cards = new Map<string, Card>();
   const byList = new Map<string, Card[]>();
   for (const { id, listId, title, description, dueDate } of rows) {
-    const card = { id, title, description, dueDate, labels: [], checklist: [] };
+    const card = {
+      id,
+      title,
+      description,
+      dueDate,
+      labels: [],
+      checklist: [],
+      assignees: [],
+    };
     cards.set(id, card);
     const list = byList.get(listId);
     if (list) list.push(card);
@@ -93,6 +103,9 @@ export function listCards(db: Database.Database, boardId: string) {
   }
   for (const { id, cardId, text, done } of items) {
     cards.get(cardId)?.checklist.push({ id, text, done: done === 1 });
+  }
+  for (const { cardId, id, name } of listAssignees(db, boardId)) {
+    cards.get(cardId)?.assignees.push({ id, name });
   }
   return byList;
 }
